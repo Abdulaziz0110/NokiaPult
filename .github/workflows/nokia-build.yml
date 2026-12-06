@@ -73,6 +73,16 @@ jobs:
             nokia/dist/NokiaPult.jar
             nokia/dist/NokiaPult.jad
 
+      - name: Publish JAR/JAD to Release (public links)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG=nokiapult-latest
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "NokiaPult (latest)" --notes "Avtomatik build: NokiaPult.jar / NokiaPult.jad"
+          (cd server && zip -qr ../NokiaPult-server.zip . -x "__pycache__/*")
+          gh release upload "$TAG" nokia/dist/NokiaPult.jar nokia/dist/NokiaPult.jad NokiaPult-server.zip --clobber
+
       - name: Upload PC server
         uses: actions/upload-artifact@v4
         with:
@@ -90,6 +100,15 @@ jobs:
           cat reports/server-tests.txt reports/nokia-tests.txt
           echo "server=$S1 nokia=$S2"
           [ $S1 -eq 0 ] && [ $S2 -eq 0 ]
+
+      - name: Publish reports to Release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=nokiapult-latest
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "NokiaPult (latest)" --notes "Avtomatik build"
+          if [ -d reports ]; then gh release upload "$TAG" reports/*.txt --clobber; fi
 
       - name: Upload reports
         if: always()
