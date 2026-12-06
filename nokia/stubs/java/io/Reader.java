@@ -1,0 +1,1 @@
+package java.io; public abstract class Reader { protected Reader(){} public int read() throws IOException{return 0;} public abstract int read(char[] b,int o,int n) throws IOException; public abstract void close() throws IOException; }

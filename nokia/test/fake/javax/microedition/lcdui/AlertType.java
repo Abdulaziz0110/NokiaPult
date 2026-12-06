@@ -1,0 +1,1 @@
+package javax.microedition.lcdui; import java.util.Vector; public class AlertType { String n; AlertType(String n){this.n=n;} public static final AlertType ERROR=new AlertType("ERROR"), INFO=new AlertType("INFO"), CONFIRMATION=new AlertType("CONFIRMATION"), WARNING=new AlertType("WARNING"), ALARM=new AlertType("ALARM"); public String toString(){return n;} }

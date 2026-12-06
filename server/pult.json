@@ -1,0 +1,144 @@
+{
+  "pin": "ALMASHTIRING",
+  "port": 8080,
+  "host": "0.0.0.0",
+  "web_ui": true,
+  "max_output": 3000,
+  "commands": {
+    "holat": {
+      "title": "Kompyuter holati",
+      "run": [
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        "$o=Get-CimInstance Win32_OperatingSystem; 'PC: '+$env:COMPUTERNAME; 'Yoqilgan: '+$o.LastBootUpTime.ToString('dd.MM HH:mm'); 'Bosh RAM: '+[math]::Round($o.FreePhysicalMemory/1024)+' MB'; Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Name+': bosh '+[math]::Round($_.Free/1GB,1)+' GB' }"
+      ]
+    },
+    "qulf": {
+      "title": "Ekranni qulflash",
+      "run": [
+        "rundll32.exe",
+        "user32.dll,LockWorkStation"
+      ]
+    },
+    "ochir": {
+      "title": "O'chirish (60 s)",
+      "run": [
+        "shutdown",
+        "/s",
+        "/t",
+        "60"
+      ]
+    },
+    "restart": {
+      "title": "Qayta yoqish (60 s)",
+      "run": [
+        "shutdown",
+        "/r",
+        "/t",
+        "60"
+      ]
+    },
+    "bekor": {
+      "title": "O'chirishni bekor",
+      "run": [
+        "shutdown",
+        "/a"
+      ]
+    },
+    "uxla": {
+      "title": "Uyqu rejimi",
+      "run": [
+        "rundll32.exe",
+        "powrprof.dll,SetSuspendState",
+        "0,1,0"
+      ],
+      "wait": false
+    },
+    "ovoz_yuq": {
+      "title": "Ovoz yoq/o'chir",
+      "run": [
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        "(New-Object -ComObject WScript.Shell).SendKeys([char]173)"
+      ]
+    },
+    "ovoz_up": {
+      "title": "Ovoz +",
+      "run": [
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        "$w=New-Object -ComObject WScript.Shell; 1..5 | ForEach-Object { $w.SendKeys([char]175) }"
+      ]
+    },
+    "ovoz_down": {
+      "title": "Ovoz -",
+      "run": [
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        "$w=New-Object -ComObject WScript.Shell; 1..5 | ForEach-Object { $w.SendKeys([char]174) }"
+      ]
+    },
+    "top": {
+      "title": "Ko'p RAM yeyuvchilar",
+      "run": [
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        "Get-Process | Sort-Object WS -Descending | Select-Object -First 8 | ForEach-Object { $_.ProcessName+' '+[math]::Round($_.WS/1MB)+' MB' }"
+      ]
+    },
+    "xabar": {
+      "title": "Ekranga xabar",
+      "arg": true,
+      "wait": false,
+      "run": [
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        "Add-Type -AssemblyName PresentationFramework; [System.Windows.MessageBox]::Show('{arg}','NokiaPult')"
+      ]
+    },
+    "yop": {
+      "title": "Dasturni yopish (nomi)",
+      "arg": true,
+      "run": [
+        "taskkill",
+        "/IM",
+        "{arg}.exe",
+        "/F"
+      ]
+    },
+    "notepad": {
+      "title": "Bloknotni ochish",
+      "run": [
+        "notepad.exe"
+      ],
+      "wait": false
+    },
+    "skript": {
+      "title": "salom.bat skripti",
+      "run": [
+        "cmd",
+        "/c",
+        "salom.bat"
+      ],
+      "cwd": "skriptlar"
+    }
+  }
+}

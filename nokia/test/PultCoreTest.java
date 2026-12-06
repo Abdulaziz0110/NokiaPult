@@ -1,0 +1,90 @@
+import java.util.Vector;
+
+import uz.pult.PultCore;
+
+/**
+ * PultCore testlari (oddiy JDK da ishlaydi, kutubxonasiz).
+ * Kutilgan qiymatlar Python hashlib / server.sign() dan olingan.
+ * Argumentlar: <pin> <nonce> <cmd> <arg> <python_imzo>  (ixtiyoriy, o'zaro tekshiruv)
+ */
+public class PultCoreTest {
+    static int fails = 0;
+    static int count = 0;
+
+    static void eq(String name, Object exp, Object got) {
+        count++;
+        if (exp == null ? got != null : !exp.equals(got)) {
+            fails++;
+            System.out.println("FAIL " + name + "\n  kutilgan: " + exp + "\n  olindi:   " + got);
+        }
+    }
+
+    public static void main(String[] a) throws Exception {
+        // SHA-1 standart vektorlari
+        eq("sha1 empty", "da39a3ee5e6b4b0d3255bfef95601890afd80709", PultCore.sha1Hex(""));
+        eq("sha1 abc", "a9993e364706816aba3e25717850c26c9cd0d89d", PultCore.sha1Hex("abc"));
+        eq("sha1 448bit", "84983e441c3bd26ebaae4aa1f95129e5e54670f1",
+                PultCore.sha1Hex("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"));
+        StringBuilder m = new StringBuilder();
+        for (int i = 0; i < 1000; i++) m.append('a');
+        eq("sha1 1000a", "291e9a6c66994949b57ba5e650361e98fc36b1ba", PultCore.sha1Hex(m.toString()));
+        // 55, 56, 63, 64 bayt chegaralari
+        eq("sha1 55", "c1c8bbdc22796e28c0e15163d20899b65621d65a", PultCore.sha1Hex(rep('a', 55)));
+        eq("sha1 56", "c2db330f6083854c99d4b5bfb6e8f29f201be699", PultCore.sha1Hex(rep('a', 56)));
+        eq("sha1 64", "0098ba824b5c16427bd7a1122a5a442a25ec644d", PultCore.sha1Hex(rep('a', 64)));
+        eq("sha1 63", "03f09f5b158a7a8cdad920bddc29b81c18a551f5", PultCore.sha1Hex(rep('a', 63)));
+        eq("sha1 utf8", "e4628f81f6bd0a7f80c16bc7e32afee4ddb1b182", PultCore.sha1Hex("o‘zbek я"));
+
+        // URL kodlash
+        eq("url1", "Ha%20%2B%20yo%27q", PultCore.urlEncode("Ha + yo'q"));
+        eq("url2", "a-b_c.d~", PultCore.urlEncode("a-b_c.d~"));
+        eq("url3", "%D1%8F", PultCore.urlEncode("я"));
+
+        // manzil
+        eq("base1", "http://abc.ngrok-free.app", PultCore.normalizeBase(" abc.ngrok-free.app/ "));
+        eq("base2", "http://1.2.3.4:8080", PultCore.normalizeBase("http://1.2.3.4:8080"));
+        eq("base3", "http://x.dev", PultCore.normalizeBase("HTTPS://x.dev//"));
+        eq("base4", null, PultCore.normalizeBase("   "));
+        eq("base5", null, PultCore.normalizeBase("http://"));
+
+        // argument
+        eq("arg ok", Boolean.TRUE, Boolean.valueOf(PultCore.isArgValid("Salom o'rtoq, 12:30 +5 -1 a_b.")));
+        eq("arg ;", Boolean.FALSE, Boolean.valueOf(PultCore.isArgValid("a;b")));
+        eq("arg &", Boolean.FALSE, Boolean.valueOf(PultCore.isArgValid("a&b")));
+        eq("arg uzun", Boolean.FALSE, Boolean.valueOf(PultCore.isArgValid(rep('x', 101))));
+
+        // javoblar
+        eq("nonce", "abc123", PultCore.parseNonce("OK abc123\n"));
+        eq("nonce err", null, PultCore.parseNonce("ERR blok"));
+        eq("isOk", Boolean.TRUE, Boolean.valueOf(PultCore.isOk("OK\nkod=0")));
+        eq("isOk err", Boolean.FALSE, Boolean.valueOf(PultCore.isOk("ERR x")));
+        eq("payload", "kod=0\nsalom", PultCore.okPayload("OK\nkod=0\nsalom"));
+        eq("errtext", "PIN noto'g'ri", PultCore.errorText("ERR PIN noto'g'ri"));
+        Vector v = PultCore.parseList("OK\nholat\tKompyuter holati\t0\r\nxabar\tEkranga xabar\t1\n\nbuzuq\n");
+        eq("list size", Integer.valueOf(2), Integer.valueOf(v.size()));
+        String[] r0 = (String[]) v.elementAt(0);
+        String[] r1 = (String[]) v.elementAt(1);
+        eq("list0", "holat|Kompyuter holati|0", r0[0] + "|" + r0[1] + "|" + r0[2]);
+        eq("list1", "xabar|Ekranga xabar|1", r1[0] + "|" + r1[1] + "|" + r1[2]);
+        eq("list err", null, PultCore.parseList("ERR PIN"));
+        eq("list empty", Integer.valueOf(0), Integer.valueOf(PultCore.parseList("OK").size()));
+
+        // imzo = sha1(pin|nonce|cmd|arg)
+        eq("sign", PultCore.sha1Hex("5829|ab|list|"), PultCore.sign("5829", "ab", "list", ""));
+        eq("runUrl", "http://h/api/run?c=xabar&a=Ha%20o%27q&n=n1&s=SIG",
+                PultCore.runUrl("http://h", "xabar", "Ha o'q", "n1", "SIG"));
+
+        if (a.length == 5) {
+            eq("python bilan mos", a[4], PultCore.sign(a[0], a[1], a[2], a[3]));
+        }
+
+        System.out.println((fails == 0 ? "OK " : "XATO ") + (count - fails) + "/" + count + " test o'tdi");
+        if (fails != 0) System.exit(1);
+    }
+
+    static String rep(char c, int n) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < n; i++) sb.append(c);
+        return sb.toString();
+    }
+}

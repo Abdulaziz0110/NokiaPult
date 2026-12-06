@@ -1,0 +1,1 @@
+package javax.microedition.lcdui; public class AlertType { protected AlertType(){} public static final AlertType ALARM=null; public static final AlertType CONFIRMATION=null; public static final AlertType ERROR=null; public static final AlertType INFO=null; public static final AlertType WARNING=null; public boolean playSound(Display d){return false;} }

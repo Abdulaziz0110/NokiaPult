@@ -1,0 +1,1 @@
+package javax.microedition.lcdui; import java.util.Vector; public class Alert extends Screen { public static final int FOREVER=-2; public String text; public AlertType type; public Alert(String t,String x,Image i,AlertType a){title=t;text=x;type=a; if(a==null) throw new NullPointerException();} public void setTimeout(int t){} }

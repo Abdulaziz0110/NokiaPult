@@ -1,0 +1,1 @@
+package javax.microedition.lcdui; public class Form extends Screen { public Form(String t){} public int append(Item i){return 0;} public int append(String s){return 0;} public void deleteAll(){} public int size(){return 0;} public void delete(int i){} public Item get(int i){return null;} }

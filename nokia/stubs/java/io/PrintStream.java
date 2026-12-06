@@ -1,0 +1,1 @@
+package java.io; public class PrintStream extends OutputStream { public PrintStream(OutputStream o){} public void write(int b){} public void println(String s){} public void println(Object o){} public void print(String s){} }

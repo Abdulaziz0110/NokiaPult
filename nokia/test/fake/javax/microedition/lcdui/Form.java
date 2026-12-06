@@ -1,0 +1,1 @@
+package javax.microedition.lcdui; import java.util.Vector; public class Form extends Screen { public Vector items=new Vector(); public Form(String t){title=t;} public int append(Item i){items.addElement(i); return items.size()-1;} public int append(String s){items.addElement(s); return items.size()-1;} }

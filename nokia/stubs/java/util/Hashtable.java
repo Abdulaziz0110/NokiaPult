@@ -1,0 +1,1 @@
+package java.util; public class Hashtable { public Hashtable(){} public Object put(Object k,Object v){return null;} public Object get(Object k){return null;} public Object remove(Object k){return null;} public int size(){return 0;} public Enumeration keys(){return null;} }

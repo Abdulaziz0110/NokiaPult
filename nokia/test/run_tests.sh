@@ -1,0 +1,35 @@
+#!/bin/sh
+# NokiaPult testlari: 1) PultCore birlik testlari  2) MIDlet oqimi haqiqiy pult.py serverga qarshi
+set -e
+cd "$(dirname "$0")/.."
+ROOT=$(pwd)
+OUT="$ROOT/build/test"
+rm -rf "$OUT"
+mkdir -p "$OUT/core" "$OUT/flow"
+
+echo "== 1) PultCore birlik testlari"
+javac -nowarn -Xlint:-options -d "$OUT/core" src/uz/pult/PultCore.java test/PultCoreTest.java
+SIG=$(python3 -c "import sys;sys.path.insert(0,'../server');import pult;print(pult.sign('5829','9f1c','xabar',\"Salom o'rtoq\"))")
+java -cp "$OUT/core" PultCoreTest 5829 9f1c xabar "Salom o'rtoq" "$SIG"
+
+echo "== 2) MIDlet oqimi (soxta lcdui + haqiqiy server)"
+javac -nowarn -Xlint:-options -d "$OUT/flow" $(find test/fake -name '*.java') src/uz/pult/*.java test/MidletFlowTest.java
+PORT=$(python3 -c "import socket;s=socket.socket();s.bind(('127.0.0.1',0));print(s.getsockname()[1])")
+PY=$(command -v python3)
+cat > "$OUT/test.json" <<EOF
+{"pin": "qwerty77", "port": $PORT, "host": "127.0.0.1", "commands": {
+ "salom": {"title": "Salom", "run": ["$PY", "-c", "print('salom dunyo')"]},
+ "echo":  {"title": "Echo", "arg": true, "run": ["$PY", "-c", "import sys;print(sys.argv[1])", "{arg}"]},
+ "kod3":  {"title": "Kod3", "run": ["$PY", "-c", "import sys;sys.exit(3)"]},
+ "sekin": {"title": "Sekin", "timeout": 10, "run": ["$PY", "-c", "import time;time.sleep(1.5);print('kech')"]}
+}}
+EOF
+python3 ../server/pult.py "$OUT/test.json" > "$OUT/server.log" 2>&1 &
+SPID=$!
+trap 'kill $SPID 2>/dev/null' EXIT
+i=0
+until python3 -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1:$PORT/api/ping',timeout=1)" 2>/dev/null; do
+  i=$((i+1)); [ $i -gt 50 ] && { echo "server ishga tushmadi"; cat "$OUT/server.log"; exit 1; }
+  sleep 0.1
+done
+java -cp "$OUT/flow" MidletFlowTest "$PORT" qwerty77

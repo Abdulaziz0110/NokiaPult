@@ -1,0 +1,1 @@
+package java.io; public class DataInputStream extends InputStream { public DataInputStream(InputStream i){} public int read() throws IOException{return 0;} public final String readUTF() throws IOException{return null;} public final int readInt() throws IOException{return 0;} public final boolean readBoolean() throws IOException{return false;} }

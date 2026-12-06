@@ -1,0 +1,1 @@
+package javax.microedition.lcdui; import java.util.Vector; public class TextBox extends Screen { String s; int max; public TextBox(String t,String x,int m,int c){title=t;s=x;max=m;} public String getString(){return s;} public void setString(String x){ if(x!=null && x.length()>max) throw new IllegalArgumentException("too long"); s=x;} }

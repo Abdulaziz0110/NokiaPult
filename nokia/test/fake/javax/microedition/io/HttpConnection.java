@@ -1,0 +1,1 @@
+package javax.microedition.io; public interface HttpConnection extends Connection { String GET="GET"; int HTTP_OK=200; void setRequestMethod(String m) throws java.io.IOException; void setRequestProperty(String k,String v) throws java.io.IOException; int getResponseCode() throws java.io.IOException; java.io.InputStream openInputStream() throws java.io.IOException; }

@@ -1,0 +1,1 @@
+package java.lang; public final class Character { public Character(char c){} public char charValue(){return 0;} public static boolean isDigit(char c){return false;} public static boolean isUpperCase(char c){return false;} public static boolean isLowerCase(char c){return false;} public static char toLowerCase(char c){return 0;} public static char toUpperCase(char c){return 0;} }

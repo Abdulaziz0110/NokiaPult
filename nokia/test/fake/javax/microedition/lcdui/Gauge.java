@@ -1,0 +1,1 @@
+package javax.microedition.lcdui; import java.util.Vector; public class Gauge extends Item { public static final int INDEFINITE=-1; public static final int CONTINUOUS_RUNNING=2; public Gauge(String l,boolean i,int m,int v){ if(i) throw new IllegalArgumentException(); } }

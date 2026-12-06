@@ -1,0 +1,1 @@
+package java.io; public class InputStreamReader extends Reader { public InputStreamReader(InputStream i){} public InputStreamReader(InputStream i,String e) throws UnsupportedEncodingException{} public int read(char[] b,int o,int n) throws IOException{return 0;} public void close() throws IOException{} }

@@ -1,0 +1,72 @@
+{
+  "pin": "ALMASHTIRING",
+  "port": 8080,
+  "host": "0.0.0.0",
+  "web_ui": true,
+  "max_output": 3000,
+  "commands": {
+    "holat": {
+      "title": "Telefon holati",
+      "run": [
+        "sh",
+        "-c",
+        "uptime; df -h /data | tail -1"
+      ]
+    },
+    "batareya": {
+      "title": "Batareya",
+      "run": [
+        "termux-battery-status"
+      ]
+    },
+    "fonar_on": {
+      "title": "Fonar yoq",
+      "run": [
+        "termux-torch",
+        "on"
+      ]
+    },
+    "fonar_off": {
+      "title": "Fonar o'chir",
+      "run": [
+        "termux-torch",
+        "off"
+      ]
+    },
+    "tebran": {
+      "title": "Tebranish",
+      "run": [
+        "termux-vibrate",
+        "-d",
+        "800"
+      ]
+    },
+    "xabar": {
+      "title": "Bildirishnoma",
+      "arg": true,
+      "run": [
+        "termux-notification",
+        "-t",
+        "NokiaPult",
+        "-c",
+        "{arg}"
+      ]
+    },
+    "gapir": {
+      "title": "Ovoz bilan o'qish",
+      "arg": true,
+      "run": [
+        "termux-tts-speak",
+        "{arg}"
+      ]
+    },
+    "skript": {
+      "title": "salom.sh skripti",
+      "run": [
+        "sh",
+        "salom.sh"
+      ],
+      "cwd": "skriptlar"
+    }
+  }
+}

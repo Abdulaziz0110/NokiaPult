@@ -1,0 +1,120 @@
+# NokiaPult — Nokia C2-01 dan kompyuter va telefonni boshqarish
+
+```
+Nokia C2-01 (NokiaPult.jar)  --HTTP-->  ngrok tunnel  -->  Kompyuter: pult.py  -->  pult.json dagi buyruq
+       ro'yxatdan tanlaysiz                (internet)          (yoki Termux: Android)     (qulf, o'chirish, .bat ...)
+```
+
+Nokia brauzeri zamonaviy HTTPS (TLS 1.2/1.3) ni bilmaydi, shuning uchun saytlar ochilmay qoldi.
+NokiaPult brauzersiz, **oddiy HTTP** orqali ishlaydi. PIN tarmoqda ochiq ketmaydi: har bir so'rovga
+bir martalik kod (nonce) va SHA-1 imzo qo'yiladi. Kompyuter faqat siz `pult.json` ga yozgan buyruqlarni bajaradi.
+
+## Papkalar
+
+| Papka | Nima |
+|---|---|
+| `server/` | Kompyuter (Windows/Linux) va Termux uchun server — faqat Python, qo'shimcha kutubxonasiz |
+| `nokia/` | Nokia ilovasi (J2ME, MIDP 2.0 / CLDC 1.1) manbasi, build va testlar |
+| `docs/STATUS.md` | Nima tekshirilgan, nima tekshirilmagan |
+
+---
+
+## 1. Nokia ilovasini olish (GitHub Actions, telefondan)
+
+1. GitHub'da yangi repo oching (masalan `NokiaPult`).
+2. Repo ildiziga `NokiaPult-project.zip` ni yuklang.
+3. `nokia-build.yml` ni `.github/workflows/nokia-build.yml` qilib yuklang.
+4. Actions → **NokiaPult build** → yashil bo'lishini kuting → pastdagi **Artifacts** dan `NokiaPult-jar` ni yuklab oling.
+   Ichida `NokiaPult.jar` va `NokiaPult.jad` bor.
+5. `NokiaPult.jar` ni Nokia xotira kartasiga (yoki Bluetooth orqali) yuboring, Nokia'da faylni ochib **o'rnating**.
+
+**Muhim — ilova ruxsatlari (Nokia'da):** Ilovalar → NokiaPult → Variantlar → *Ilova ruxsatlari* (App access) →
+*Tarmoqqa kirish* = **"Faqat birinchi marta so'rash"** yoki **"Har doim ruxsat"**. Aks holda har buyruqda 2 marta so'raydi.
+Agar internet ishlamasa: Sozlamalar → Konfiguratsiya → Java uchun kirish nuqtasi (APN, odatda `internet`) to'g'riligini tekshiring.
+
+## 2. Kompyuterda server
+
+1. Python 3 o'rnating (python.org, **Add python.exe to PATH** belgisini qo'ying).
+2. `server` papkasini kompyuterga ko'chiring.
+3. `pult.json` ni oching va `"pin": "ALMASHTIRING"` ni o'z PIN ingizga almashtiring (kamida 4 belgi,
+   masalan `"pin": "k7m29q"`). Almashtirilmasa server ishga tushmaydi.
+4. `start_windows.bat` ni ikki marta bosing. "NokiaPult 1.0 ishlayapti" yozuvi chiqadi.
+
+### O'z buyruqlaringizni qo'shish (`pult.json`)
+
+```json
+"commands": {
+  "qulf":   {"title": "Ekranni qulflash", "run": ["rundll32.exe", "user32.dll,LockWorkStation"]},
+  "xabar":  {"title": "Ekranga xabar", "arg": true, "wait": false,
+             "run": ["powershell", "-Command", "[System.Windows.MessageBox]::Show('{arg}')"]},
+  "skript": {"title": "Mening skriptim", "run": ["cmd", "/c", "mening.bat"], "cwd": "skriptlar"}
+}
+```
+
+| Kalit | Ma'nosi |
+|---|---|
+| `title` | Nokia ro'yxatida ko'rinadigan nom |
+| `run` | Bajariladigan dastur va argumentlari (ro'yxat) |
+| `arg` | `true` bo'lsa Nokia'da matn so'raladi va `{arg}` o'rniga qo'yiladi. Ruxsat etilgan belgilar: lotin harf, raqam, bo'sh joy, `. , : + ' - _` |
+| `wait` | `false` — natijani kutmaydi (oyna ochadigan dasturlar uchun) |
+| `timeout` | Soniya (standart 30) |
+| `cwd` | Ishchi papka (`pult.json` ga nisbatan) |
+| `shell` | `true` — `cmd`/`sh` orqali ishga tushirish (kerak bo'lmasa qo'ymang) |
+
+Tayyor buyruqlar: holat, ekranni qulflash, o'chirish/qayta yoqish (60 s), bekor qilish, uyqu, ovoz ±, ovozsiz,
+ko'p RAM yeyuvchi dasturlar, ekranga xabar, dasturni yopish, bloknot, `skriptlar/salom.bat`.
+`.bat` / `.ps1` skriptlaringizni `skriptlar` papkasiga qo'yib, xuddi `skript` kabi qo'shing.
+
+## 3. Internetga chiqarish (ngrok)
+
+Nokia C2-01 da Wi-Fi yo'q, shuning uchun kompyuterga mobil internet orqali ulanish uchun tunnel kerak.
+
+1. ngrok.com da bepul ro'yxatdan o'ting, `ngrok.exe` ni yuklab `server` papkasiga qo'ying.
+2. Bir marta: `ngrok config add-authtoken <TOKEN>` (token — ngrok dashboard'da).
+3. Dashboard → **Domains** dagi bepul domeningizni (masalan `abc-def-123.ngrok-free.app`) nusxalang.
+4. `server/ngrok_domen.txt` faylini yarating va ichiga faqat domenni yozing (namuna: `ngrok_domen.txt.namuna`).
+5. `start_windows.bat` endi server bilan birga ngrok'ni ham **HTTP rejimida** ochadi:
+   `ngrok http 8080 --url http://<domen>`.
+
+## 4. Nokia'da ishlatish
+
+1. NokiaPult'ni oching → **Sozlamalar**: Server manzili = `abc-def-123.ngrok-free.app` (`http://` shart emas), PIN.
+2. **Tekshirish** → "Server topildi" → buyruqlar ro'yxati keladi.
+3. Buyruqni tanlang → natija ekranda (`kod=0` — muvaffaqiyatli). **Qayta** — shu buyruqni yana yuborish.
+4. Ro'yxatni yangilash: Variantlar → **Yangilash** (`pult.json` ni o'zgartirib serverni qayta yoqqaningizdan keyin).
+
+## 5. Android telefonni boshqarish (Termux)
+
+```sh
+pkg install python termux-api      # + Play/F-Droid dan "Termux:API" ilovasi
+# ngrok: ngrok.com dan Linux ARM64 versiyasini yuklab, PATH ga qo'ying
+cd server && sh start_termux.sh     # pult-termux.json ishlatiladi (PIN ni almashtiring!)
+```
+Tayyor buyruqlar: holat, batareya, fonar yoq/o'chir, tebranish, bildirishnoma, ovoz bilan o'qish, `salom.sh`.
+
+## 6. Muammolar
+
+| Nokia'da | Sabab / yechim |
+|---|---|
+| `Ulanib bo'lmadi` | Kompyuter, server oynasi yoki ngrok yopiq; Nokia'da internet (APN) yo'q |
+| `HTTP 301/302 ... HTTPS` | Tunnel HTTPS'ga yo'naltiryapti — ngrok'ni `--url http://...` bilan ishga tushiring. ngrok bepul tarifda HTTP'ga ruxsat bermasa — `docs/STATUS.md` dagi muqobil yo'lga qarang |
+| `HTML sahifa keldi` | Manzil noto'g'ri yoki ngrok ogohlantirish sahifasi |
+| `PIN noto'g'ri yoki kod eskirgan` | PIN ni tekshiring; telefon soati muhim emas |
+| `blok: ko'p noto'g'ri PIN` | 5 ta xato PIN → 10 daqiqa blok. Kuting yoki serverni qayta yoqing |
+| `Internetga ruxsat berilmadi` | 1-bo'limdagi ilova ruxsatlarini sozlang |
+
+## 7. Xavfsizlik
+
+- Faqat `pult.json` dagi buyruqlar bajariladi; ixtiyoriy buyruq yozish imkoni yo'q.
+- PIN tarmoqda yuborilmaydi (bir martalik nonce + SHA-1 imzo, imzo buyruq va argumentga bog'langan, qayta ishlatib bo'lmaydi).
+- HTTP shifrlanmagan: buyruq nomi va natijasi yo'lda ko'rinishi mumkin. Maxfiy ma'lumot chiqaradigan buyruq qo'shmang.
+- Brauzer sahifasi (`http://<domen>/`) ham bor, lekin u PIN ni ochiq yuboradi. Kerak bo'lmasa `pult.json` da `"web_ui": false` qiling.
+
+## Dasturchi uchun
+
+```sh
+cd server && python3 -m unittest -v test_pult.py      # server testlari
+sh nokia/test/run_tests.sh                             # PultCore + MIDlet oqimi (haqiqiy serverga qarshi)
+PROGUARD_JAR=/yo'l/proguard.jar sh nokia/build.sh      # JAR/JAD
+python3 nokia/check_classes.py nokia/build/stubs.jar nokia/dist/NokiaPult.jar --final
+```

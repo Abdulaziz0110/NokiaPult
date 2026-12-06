@@ -1,0 +1,1 @@
+package java.lang; public final class Class { public String getName(){return null;} public static Class forName(String n) throws ClassNotFoundException {return null;} public java.io.InputStream getResourceAsStream(String n){return null;} }

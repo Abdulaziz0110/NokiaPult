@@ -1,0 +1,1 @@
+package javax.microedition.lcdui; public class Alert extends Screen { public static final int FOREVER=-2; public static final Command DISMISS_COMMAND=null; public Alert(String t){} public Alert(String t,String x,Image i,AlertType a){} public void setTimeout(int t){} public void setString(String s){} }

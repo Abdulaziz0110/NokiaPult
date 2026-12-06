@@ -1,0 +1,1 @@
+package java.lang; public final class Long { public Long(long v){} public long longValue(){return 0;} public static long parseLong(String s) throws NumberFormatException {return 0;} public static String toString(long l){return null;} }
