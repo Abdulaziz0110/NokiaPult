@@ -18,7 +18,43 @@ import os
 # javac uchun kerak, lekin CLDC da yo'q - bytecode da bo'lmasligi shart
 JAVAC_ONLY = {"java/lang/Cloneable", "java/io/Serializable"}
 
-BRANCH_OPS = set(range(0x99, 0xA9)) | {0xC6, 0xC7, 0xC8, 0xC9, 0xAA, 0xAB, 0xA8}
+BRANCH_OPS = set(range(0x99, 0xA9)) | {0xC6, 0xC7, 0xC8, 0xC9, 0xAA, 0xAB}
+
+
+def _op_len(code, i):
+    """JVM buyrug'ining uzunligi (operandlari bilan)."""
+    op = code[i]
+    if op <= 0x0F or 0x1A <= op <= 0x35 or 0x3B <= op <= 0x83 or 0x85 <= op <= 0x98 \
+            or 0xAC <= op <= 0xB1 or op in (0xBE, 0xBF, 0xC2, 0xC3):
+        return 1
+    if op in (0x10, 0x12, 0xA9, 0xBC) or 0x15 <= op <= 0x19 or 0x36 <= op <= 0x3A:
+        return 2
+    if op in (0x11, 0x13, 0x14, 0x84, 0xBB, 0xBD, 0xC0, 0xC1, 0xC6, 0xC7) \
+            or 0x99 <= op <= 0xA8 or 0xB2 <= op <= 0xB8:
+        return 3
+    if op == 0xC5:
+        return 4
+    if op in (0xB9, 0xBA, 0xC8, 0xC9):
+        return 5
+    if op == 0xC4:  # wide
+        return 6 if code[i + 1] == 0x84 else 4
+    if op in (0xAA, 0xAB):
+        p = (i + 4) & ~3
+        if op == 0xAA:
+            lo, hi = struct.unpack_from(">ii", code, p + 4)
+            return p + 12 + 4 * (hi - lo + 1) - i
+        npairs = struct.unpack_from(">i", code, p + 4)[0]
+        return p + 8 + 8 * npairs - i
+    raise ValueError("noma'lum opcode 0x%02x" % op)
+
+
+def has_branch(code):
+    i = 0
+    while i < len(code):
+        if code[i] in BRANCH_OPS:
+            return True
+        i += _op_len(code, i)
+    return False
 
 
 class ClassFile:
@@ -189,7 +225,7 @@ def main():
                     q += 6 + al
                 if "StackMapTable" in sub:
                     errors.append("%s.%s: StackMapTable (Java SE) bor" % (cn, n))
-                if (nh > 0 or any(b in BRANCH_OPS for b in body)) and "StackMap" not in sub:
+                if (nh > 0 or has_branch(body)) and "StackMap" not in sub:
                     errors.append("%s.%s: StackMap yo'q (preverify qilinmagan)" % (cn, n))
     for e in errors:
         print("XATO:", e)
