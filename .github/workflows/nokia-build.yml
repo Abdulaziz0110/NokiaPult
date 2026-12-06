@@ -60,10 +60,17 @@ jobs:
           echo "PROGUARD_JAR=$RUNNER_TEMP/pg/proguard-${PROGUARD_VER}/lib/proguard.jar" >> "$GITHUB_ENV"
 
       - name: Build MIDlet (JAR + JAD)
-        run: sh nokia/build.sh
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p reports
+          sh nokia/build.sh 2>&1 | tee reports/build.txt
 
       - name: Check J2ME bytecode (CLDC 1.1 / MIDP 2.0, preverified)
-        run: python3 nokia/check_classes.py nokia/build/stubs.jar nokia/dist/NokiaPult.jar --final
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 nokia/check_classes.py nokia/build/stubs.jar nokia/dist/NokiaPult.jar --final 2>&1 | tee reports/check.txt
 
       - name: Upload JAR/JAD
         uses: actions/upload-artifact@v4
@@ -108,7 +115,7 @@ jobs:
         run: |
           TAG=nokiapult-latest
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "NokiaPult (latest)" --notes "Avtomatik build"
-          if [ -d reports ]; then gh release upload "$TAG" reports/*.txt --clobber; fi
+          if ls reports/*.txt >/dev/null 2>&1; then gh release upload "$TAG" reports/*.txt --clobber; fi
 
       - name: Upload reports
         if: always()
