@@ -1,40 +1,36 @@
 # NokiaPult — STATUS
 
-Sana: 2026-12-07 · Versiya: 1.0.0
+Sana: 2026-12-07 · Nokia ilovasi 1.1.0 · PultKoprik (Android) 1.0.0 · Server 1.0
 
-## VERIFIED (shu muhitda ishga tushirib tekshirilgan)
+## VERIFIED (ishga tushirib tekshirilgan)
 
-- **Server `pult.py`** — 23 ta unit/HTTP test o'tdi: nonce bir martalik va 120 s da eskiradi; imzo buyruq+argumentga bog'langan;
-  5 ta xato PIN → 10 daqiqa blok; argumentda `; & | $ ( ) ` " %` va yangi qator rad etiladi; timeout, chiqish kodi, topilmagan dastur,
-  `cwd`, fon rejimi (`wait:false`); brauzer sahifasi (`/`, `/w`); standart `"pin": "ALMASHTIRING"` bilan server ishga tushmaydi.
-- **Termux konfiguratsiyasi** — Linux'da haqiqiy HTTP orqali `holat` va `skript` buyruqlari bajarildi.
-- **`PultCore` (Nokia mantiqi)** — 35/35 test: SHA-1 standart vektorlari (bo'sh, "abc", 56/55/63/64/1000 bayt, UTF-8),
-  URL kodlash, manzilni normallashtirish (`https://` → `http://`), ro'yxat tahlili, imzo Python server bilan baytma-bayt mos.
-- **MIDlet oqimi `PultMIDlet`** — haqiqiy kod soxta lcdui/io/rms ustida, **haqiqiy `pult.py` serverga qarshi** 19 qadamda o'tdi:
-  birinchi ochilishda Sozlamalar → bo'sh manzil xatosi → noto'g'ri PIN xatosi → Tekshirish (ping) → ro'yxat → buyruq natijasi →
-  Qayta → argumentli buyruq (taqiqlangan belgi rad etiladi) → chiqish kodi → Bekor (kech javob e'tiborsiz) →
-  qayta ochilganda RMS dan sozlama+ro'yxat → server o'chiq xatosi → Chiqish; PIN hech bir URL da ochiq ketmagani tekshirildi.
-- **API mosligi** — barcha class'lar faqat CLDC 1.1 + MIDP 2.0 stub API'siga qarshi kompilyatsiya qilinadi;
-  `check_classes.py` har bir klass/metod/maydon murojaatini stub bilan solishtiradi (0 xato). Ilova chaqiradigan barcha
-  95 ta API murojaati qo'lda MIDP 2.0 spetsifikatsiyasi bilan solishtirildi. Tekshiruvchining o'zi ham salbiy testdan o'tdi
-  (`StringBuilder`, `ArrayList`, StackMapTable ni topadi).
-- **Workflow YAML** — sintaksis to'g'ri, faqat ASCII; ProGuard arxivining SHA-256 si mahkamlangan.
+- **Server `pult.py`**: 23 ta unit/HTTP test (nonce, imzo, blok, argument filtri, timeout, fon rejimi, brauzer sahifasi).
+  Termux konfiguratsiyasi haqiqiy Redmi'da ishga tushdi (foydalanuvchi skrinshoti).
+- **Nokia `PultCore`**: 50/50 test. SHA-1 vektorlari, URL kodlash, Bluetooth ramka, SMS matni va imzo Python bilan baytma-bayt mos.
+- **Nokia ilovasi oqimi**: haqiqiy `PultMIDlet` kodi soxta lcdui/rms/bluetooth/sms ustida, haqiqiy `pult.py` ga qarshi, 48 qadam:
+  - Internet: sozlash, xato PIN, ping, ro'yxat, buyruq, Qayta, argument, Bekor, qo'lda buyruq;
+  - Bluetooth: juftlangan qurilmalar, qidiruv, tanlash, xizmat qidiruvi (keshlanadi), ko'prik simulyatori orqali ping/ro'yxat/buyruq, ko'prik o'chiq xatosi;
+  - SMS: noto'g'ri raqam, keshdan ro'yxat, SMS matni (Python bilan mos), argument, ping, yuborilmasa hisoblagich oshmaydi, qayta ochilganda hisoblagich davom etadi;
+  - PIN hech bir URL yoki SMS da ochiq ketmaydi.
+- **Yakuniy `NokiaPult.jar` (Release)**: GitHub Actions'da ProGuard bilan preverify qilindi; `check_classes.py --final`:
+  12 klass, class v47, StackMap bor, faqat CLDC 1.1 / MIDP 2.0 / JSR-82 / JSR-120 API, 0 xato.
+  JSR-82 va JSR-120 faqat `BtLink`/`SmsSender` ichida (Class.forName bilan yuklanadi) — bu API'lar yo'q telefonda ham ilova ochiladi.
+- **PultKoprik APK (Release)**: GitHub Actions'da yig'ildi, o'z kaliti bilan imzolangan (APK Signature v2, kalit `signing/` da).
+  `core:engine` 16/16 test (imzo, Bluetooth so'rov filtri va ramka, SMS tahlili/tekshiruvi, raqam taqqoslash, javob qisqartirish) —
+  Nokia va Python bilan bir xil vektorlar. Lint: 0 xato.
 
-## IMPLEMENTED-UNVERIFIED (yozilgan, lekin bu yerda ishga tushirilmagan)
+## IMPLEMENTED-UNVERIFIED (yozilgan, real qurilmada sinalmagan)
 
-- **Yakuniy `NokiaPult.jar` / `.jad`** — ProGuard preverify (`-microedition -target 1.3`) bosqichini bu muhitda ishga tushirishga
-  ruxsat berilmadi. JAR GitHub Actions'da yig'iladi va o'sha yerda `check_classes.py --final` (class v<=47, har bir
-  tarmoqlanuvchi metodda StackMap, StackMapTable yo'q) bilan avtomatik tekshiriladi. Birinchi Actions run natijasini ko'ring.
-- **Haqiqiy Nokia C2-01 da ishlashi** — qurilmada sinalmagan (ekran ko'rinishi, ruxsat so'rovlari, operator tarmog'i).
-- **ngrok HTTP rejimi (`--url http://...`) bepul tarifda** — ngrok hujjatlarida `http://` endpoint ko'rsatilgan, lekin bepul
-  `ngrok-free.app` domenida HTTP'ga ruxsat sinalmagan. Agar 301/302 qaytsa, muqobil: HTTP beradigan boshqa tunnel
-  (masalan pinggy.io) yoki ochiq IP + router port-forward; Nokia ilovasida manzilni almashtirish kifoya.
-- **Windows buyruqlari** (`qulf`, `ochir`, `uxla`, ovoz, `xabar`, `top`, ...) — Linux muhitida Windows yo'q, ishga tushirilmagan.
-- **`start_windows.bat` / `start_termux.sh`** — ishga tushirilmagan.
+- **Nokia C2-01 da**: Bluetooth (JSR-82) va SMS (JSR-120) — C2-01 hujjatida JSR ro'yxati topilmadi
+  (bir avloddagi C2-00 da ikkalasi bor). Ruxsat so'rovlari (Ulanish / Xabarlar) qurilmada ko'riladi.
+- **PultKoprik Redmi'da**: Bluetooth RFCOMM server (insecure, SDP UUID), SMS qabul qilish/yuborish, MIUI fon cheklovlari.
+- **Nokia ↔ Android Bluetooth juftligi**: protokol testlarda simulyator bilan sinalgan, haqiqiy radio aloqasi sinalmagan.
+- **ngrok HTTP rejimi** bepul domenda (`--url http://...`) — Nokia'da internet bo'lganda tekshiriladi.
+- **Windows buyruqlari** va `start_windows.bat`.
 
 ## NOT-IMPLEMENTED
 
-- Skrinshot yoki fayl yuborish (Nokia ekraniga rasm) — yo'q.
-- Bluetooth orqali internetsiz boshqarish (JSR-82) — yo'q.
-- HTTPS / shifrlash — Nokia TLS'i eski bo'lgani uchun ataylab yo'q; PIN imzo bilan himoyalangan, natija matni ochiq.
-- Nokia'dan ixtiyoriy buyruq yozish — ataylab yo'q (faqat `pult.json` dagi ro'yxat).
+- Kompyuterga Nokia'dan to'g'ridan-to'g'ri Bluetooth (kompyuterga PultKoprik orqali Wi-Fi'da uzatiladi).
+- Wi-Fi (C2-01 da yo'q), USB va qo'ng'iroq orqali boshqarish — bu telefonda imkonsiz.
+- SMS rejimida buyruqlar ro'yxatini SMS orqali olish (oxirgi Internet/Bluetooth ro'yxati ishlatiladi).
+- HTTPS (Nokia TLS'i eski) — PIN imzo bilan himoyalangan, natija matni ochiq.
