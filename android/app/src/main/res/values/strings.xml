@@ -39,7 +39,7 @@
     <string name="field_phones_hint">Nokia raqami, masalan +998901234567. Bo\'sh bo\'lsa hamma (imzo baribir tekshiriladi)</string>
     <string name="btn_save">Saqlash</string>
     <string name="btn_check">Serverni tekshirish</string>
-    <string name="check_running">Tekshirilmoqda...</string>
+    <string name="check_running">Tekshirilmoqda…</string>
     <string name="check_ok">Server ishlayapti: %1$s</string>
     <string name="check_ok_cmds">Server ishlayapti: %1$s. PIN to\'g\'ri, buyruqlar: %2$d</string>
     <string name="check_failed">Xato: %1$s</string>

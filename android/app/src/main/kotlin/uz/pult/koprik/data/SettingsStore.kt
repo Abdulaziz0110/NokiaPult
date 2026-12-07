@@ -1,5 +1,6 @@
 package uz.pult.koprik.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,6 +51,7 @@ class SettingsStore(context: Context) {
     }
 
     /** Hisoblagichni faqat oshiradi (qayta yuborilgan SMS ni bajarmaslik uchun). commit - darhol diskka. */
+    @SuppressLint("ApplySharedPref") // ataylab commit: hisoblagich darhol diskka yozilishi shart
     @Synchronized
     fun advanceCounter(value: Long): Boolean {
         if (value <= prefs.getLong(K_COUNTER, 0L)) return false
@@ -58,6 +60,7 @@ class SettingsStore(context: Context) {
         return true
     }
 
+    @SuppressLint("ApplySharedPref")
     @Synchronized
     fun resetCounter() {
         prefs.edit().putLong(K_COUNTER, 0L).commit()
