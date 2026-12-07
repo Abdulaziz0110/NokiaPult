@@ -1,0 +1,246 @@
+name: NokiaPult build
+
+# Repo ildiziga NokiaPult-project.zip ni yuklang (push) yoki Actions -> Run workflow.
+on:
+  push:
+    paths:
+      - 'NokiaPult-project.zip'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nokiapult-build
+  cancel-in-progress: false
+
+env:
+  TAG: nokiapult-latest
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unzip project (sync)
+        run: |
+          set -e
+          ZIP=$(ls *.zip 2>/dev/null | head -n 1)
+          if [ -z "$ZIP" ]; then echo "ZIP topilmadi"; exit 1; fi
+          echo "ZIP: $ZIP"
+          find . -mindepth 1 -maxdepth 1 ! -name '.git' ! -name '.github' ! -name 'signing' ! -name "$ZIP" -exec rm -rf {} +
+          unzip -q -o "$ZIP" -d .
+          ls -la
+
+      - name: Commit extracted sources
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "O'zgarish yo'q"
+          else
+            git commit -m "NokiaPult: sources from ZIP"
+            git push
+          fi
+
+      - name: Ensure release exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "NokiaPult (latest)" --notes "Avtomatik build: NokiaPult.jar/.jad (Nokia), PultKoprik.apk (Android), NokiaPult-server.zip"
+
+  nokia:
+    needs: prepare
+    runs-on: ubuntu-latest
+    env:
+      PROGUARD_VER: '7.6.1'
+      PROGUARD_SHA256: '672ef62a3154474a6172cbfde9a2f09da1642a17a80e1c7b79a6cc58953fbe06'
+    steps:
+      - name: Checkout (latest)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download ProGuard (preverify)
+        run: |
+          set -e
+          curl -sSL -o pg.tgz "https://github.com/Guardsquare/proguard/releases/download/v${PROGUARD_VER}/proguard-${PROGUARD_VER}.tar.gz"
+          echo "${PROGUARD_SHA256}  pg.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/pg"
+          tar xzf pg.tgz -C "$RUNNER_TEMP/pg"
+          rm pg.tgz
+          echo "PROGUARD_JAR=$RUNNER_TEMP/pg/proguard-${PROGUARD_VER}/lib/proguard.jar" >> "$GITHUB_ENV"
+
+      - name: Build MIDlet (JAR + JAD)
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p reports
+          sh nokia/build.sh 2>&1 | tee reports/build.txt
+
+      - name: Check J2ME bytecode (CLDC 1.1 / MIDP 2.0, preverified)
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 nokia/check_classes.py nokia/build/stubs.jar nokia/dist/NokiaPult.jar --final 2>&1 | tee reports/check.txt
+
+      - name: Upload JAR/JAD
+        uses: actions/upload-artifact@v4
+        with:
+          name: NokiaPult-jar
+          path: |
+            nokia/dist/NokiaPult.jar
+            nokia/dist/NokiaPult.jad
+
+      - name: Publish JAR/JAD + server to Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          (cd server && zip -qr ../NokiaPult-server.zip . -x "__pycache__/*")
+          gh release upload "$TAG" nokia/dist/NokiaPult.jar nokia/dist/NokiaPult.jad NokiaPult-server.zip --clobber
+
+      - name: Tests (server + Nokia)
+        run: |
+          mkdir -p reports
+          set +e
+          (cd server && python3 -m unittest -v test_pult.py) > reports/server-tests.txt 2>&1
+          S1=$?
+          sh nokia/test/run_tests.sh > reports/nokia-tests.txt 2>&1
+          S2=$?
+          cat reports/server-tests.txt reports/nokia-tests.txt
+          echo "server=$S1 nokia=$S2"
+          [ $S1 -eq 0 ] && [ $S2 -eq 0 ]
+
+      - name: Publish reports to Release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ls reports/*.txt >/dev/null 2>&1; then gh release upload "$TAG" reports/*.txt --clobber; fi
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-nokia
+          path: reports/
+
+  android:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (latest)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Signing key (first run creates and commits)
+        run: |
+          set -e
+          if [ ! -f signing/pultkoprik.jks ]; then
+            mkdir -p signing
+            keytool -genkeypair -v -keystore signing/pultkoprik.jks -alias pultkoprik \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass pultkoprik -keypass pultkoprik -dname "CN=PultKoprik, O=NokiaPult, C=UZ"
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git add signing/pultkoprik.jks
+            git commit -m "PultKoprik: release signing key"
+            for i in 1 2 3; do
+              git pull --rebase && git push && break
+              sleep 5
+            done
+          else
+            echo "Imzo kaliti bor"
+          fi
+
+      - name: Build APK (release, signed)
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p reports
+          cd android
+          gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee ../reports/android-build.txt
+          cp app/build/outputs/apk/release/app-release.apk ../PultKoprik.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PultKoprik-apk
+          path: PultKoprik.apk
+
+      - name: Publish APK to Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" PultKoprik.apk --clobber
+
+      - name: Unit tests + lint
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p reports
+          cd android
+          gradle :core:engine:test :app:testReleaseUnitTest :app:lintRelease --no-daemon --continue 2>&1 | tee ../reports/android-tests.txt
+
+      - name: Summarize lint
+        if: always()
+        run: |
+          mkdir -p reports
+          F=$(ls android/app/build/reports/lint-results-release.xml 2>/dev/null | head -n 1)
+          if [ -n "$F" ]; then
+            python3 - "$F" > reports/android-lint.txt <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          r = ET.parse(sys.argv[1]).getroot()
+          issues = r.findall('issue')
+          print("lint issues:", len(issues))
+          for i in issues:
+              loc = i.find('location')
+              where = (loc.get('file', '') + ':' + loc.get('line', '')) if loc is not None else ''
+              print(i.get('severity'), i.get('id'), where, '-', i.get('message'))
+          PY
+          fi
+          cp -r android/app/build/reports reports/app-reports 2>/dev/null || true
+          cp -r android/core/engine/build/reports reports/engine-reports 2>/dev/null || true
+
+      - name: Publish Android reports to Release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for f in reports/android-build.txt reports/android-tests.txt reports/android-lint.txt; do
+            if [ -f "$f" ]; then gh release upload "$TAG" "$f" --clobber; fi
+          done
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-android
+          path: reports/
