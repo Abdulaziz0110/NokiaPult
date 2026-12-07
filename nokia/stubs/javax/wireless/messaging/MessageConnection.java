@@ -1,0 +1,1 @@
+package javax.wireless.messaging; public interface MessageConnection extends javax.microedition.io.Connection { String TEXT_MESSAGE="text"; String BINARY_MESSAGE="binary"; Message newMessage(String type); Message newMessage(String type, String address); void send(Message msg) throws java.io.IOException, java.io.InterruptedIOException; int numberOfSegments(Message msg); }

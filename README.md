@@ -1,5 +1,8 @@
 # NokiaPult — Nokia C2-01 dan kompyuter va telefonni boshqarish
 
+**Ulanish turlari (v1.1):** Internet (ngrok), **Bluetooth** (internetsiz, ~10 m), **SMS** (internetsiz, istalgan masofa).
+Bluetooth va SMS uchun Redmi'da **PultKoprik** ilovasi kerak — u buyruqni Termux'dagi (yoki uy Wi-Fi'dagi kompyuterdagi) `pult.py` ga uzatadi.
+
 ```
 Nokia C2-01 (NokiaPult.jar)  --HTTP-->  ngrok tunnel  -->  Kompyuter: pult.py  -->  pult.json dagi buyruq
        ro'yxatdan tanlaysiz                (internet)          (yoki Termux: Android)     (qulf, o'chirish, .bat ...)
@@ -102,6 +105,17 @@ Tayyor buyruqlar: holat, batareya, fonar yoq/o'chir, tebranish, bildirishnoma, o
 | `PIN noto'g'ri yoki kod eskirgan` | PIN ni tekshiring; telefon soati muhim emas |
 | `blok: ko'p noto'g'ri PIN` | 5 ta xato PIN → 10 daqiqa blok. Kuting yoki serverni qayta yoqing |
 | `Internetga ruxsat berilmadi` | 1-bo'limdagi ilova ruxsatlarini sozlang |
+
+## 6a. Bluetooth va SMS (PultKoprik)
+
+1. Redmi'ga `PultKoprik.apk` ni o'rnating (Release sahifasidan). Termux'da `pult.py` ishlab tursin.
+2. PultKoprik → **Server**: manzil `http://127.0.0.1:8080` (Termux) yoki `http://192.168.x.x:8080` (uy kompyuteri), PIN — `pult.json` dagi PIN, **Saqlash** → **Serverni tekshirish**.
+3. **Bluetooth:** Redmi va Nokia'ni telefon sozlamalarida juftlang → PultKoprik'da **Bluetooth ko'prik** ni yoqing →
+   Nokia NokiaPult → Sozlamalar → Variantlar → **Bluetooth qurilma** → Redmi → **Tekshirish**.
+4. **SMS:** PultKoprik'da **SMS buyruqlarini qabul qilish** ni yoqing, "Ruxsat etilgan raqamlar" ga Nokia raqamini yozing →
+   Nokia NokiaPult → Sozlamalar → Ulanish turi **SMS**, Telefon raqami = Redmi raqami → **Saqlash**.
+   SMS rejimida ro'yxat Internet/Bluetooth orqali olingan oxirgi ro'yxatdan olinadi; yoki **Qo'lda buyruq** (masalan `holat`).
+   Javob Nokia'ga oddiy SMS bo'lib keladi. Har bir SMS imzolangan va raqamlangan (qayta yuborib bo'lmaydi).
 
 ## 7. Xavfsizlik
 

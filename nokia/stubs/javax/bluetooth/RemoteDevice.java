@@ -1,0 +1,1 @@
+package javax.bluetooth; public class RemoteDevice { protected RemoteDevice(String address){} public String getFriendlyName(boolean alwaysAsk) throws java.io.IOException {return null;} public final String getBluetoothAddress(){return null;} public boolean isTrustedDevice(){return false;} }

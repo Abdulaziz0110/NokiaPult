@@ -185,6 +185,83 @@ public final class PultCore {
         return sb.toString();
     }
 
+    // ---------------- Bluetooth protokoli ----------------
+
+    /** Bluetooth so'rov qatori: "GET /api/nonce\n". */
+    public static String btRequest(String path) {
+        return new StringBuffer("GET ").append(path).append('\n').toString();
+    }
+
+    /** Javob sarlavhasi "123" -> 123. Noto'g'ri bo'lsa -1. */
+    public static int parseFrameLength(String s) {
+        if (s == null || s.length() == 0 || s.length() > 9) {
+            return -1;
+        }
+        int v = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c < '0' || c > '9') {
+                return -1;
+            }
+            v = v * 10 + (c - '0');
+        }
+        return v;
+    }
+
+    // ---------------- SMS protokoli ----------------
+
+    /**
+     * SMS matni: "NP1 <ctr> <buyruq> <imzo>[ <arg>]".
+     * imzo = sha1_hex(PIN|sms|ctr|buyruq|arg) ning birinchi 12 belgisi.
+     */
+    public static String smsText(String pin, int ctr, String cmd, String arg) {
+        String c = String.valueOf(ctr);
+        StringBuffer src = new StringBuffer();
+        src.append(pin).append("|sms|").append(c).append('|').append(cmd).append('|').append(arg);
+        String sig = sha1Hex(src.toString()).substring(0, 12);
+        StringBuffer sb = new StringBuffer("NP1 ");
+        sb.append(c).append(' ').append(cmd).append(' ').append(sig);
+        if (arg.length() > 0) {
+            sb.append(' ').append(arg);
+        }
+        return sb.toString();
+    }
+
+    /** Telefon raqami: ixtiyoriy "+" va 5-15 raqam. */
+    public static boolean isPhoneValid(String p) {
+        if (p == null) {
+            return false;
+        }
+        int start = p.startsWith("+") ? 1 : 0;
+        int digits = p.length() - start;
+        if (digits < 5 || digits > 15) {
+            return false;
+        }
+        for (int i = start; i < p.length(); i++) {
+            char c = p.charAt(i);
+            if (c < '0' || c > '9') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Buyruq id serverdagi ID_RE ga mosmi: harf, raqam, _ - (1-32). */
+    public static boolean isIdValid(String id) {
+        if (id == null || id.length() == 0 || id.length() > 32) {
+            return false;
+        }
+        for (int i = 0; i < id.length(); i++) {
+            char c = id.charAt(i);
+            boolean ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+                    || c == '_' || c == '-';
+            if (!ok) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     // ---------------- javoblar ----------------
 
     /** Argument serverdagi ARG_RE bilan bir xil qoidaga mosmi. */

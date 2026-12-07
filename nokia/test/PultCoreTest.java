@@ -74,6 +74,25 @@ public class PultCoreTest {
         eq("runUrl", "http://h/api/run?c=xabar&a=Ha%20o%27q&n=n1&s=SIG",
                 PultCore.runUrl("http://h", "xabar", "Ha o'q", "n1", "SIG"));
 
+        // Bluetooth ramka
+        eq("btRequest", "GET /api/nonce\n", PultCore.btRequest("/api/nonce"));
+        eq("frame 0", Integer.valueOf(0), Integer.valueOf(PultCore.parseFrameLength("0")));
+        eq("frame 1234", Integer.valueOf(1234), Integer.valueOf(PultCore.parseFrameLength("1234")));
+        eq("frame bad", Integer.valueOf(-1), Integer.valueOf(PultCore.parseFrameLength("12a")));
+        eq("frame empty", Integer.valueOf(-1), Integer.valueOf(PultCore.parseFrameLength("")));
+        eq("frame big", Integer.valueOf(-1), Integer.valueOf(PultCore.parseFrameLength("1234567890")));
+
+        // SMS (Python: sha1("qwerty77|sms|7|xabar|Salom o'rtoq")[:12] = 702894eb64f2)
+        eq("sms arg", "NP1 7 xabar 702894eb64f2 Salom o'rtoq", PultCore.smsText("qwerty77", 7, "xabar", "Salom o'rtoq"));
+        eq("sms ping", "NP1 1 ping dd29df102d9f", PultCore.smsText("qwerty77", 1, "ping", ""));
+        eq("phone ok", Boolean.TRUE, Boolean.valueOf(PultCore.isPhoneValid("+998901234567")));
+        eq("phone ok2", Boolean.TRUE, Boolean.valueOf(PultCore.isPhoneValid("901234567")));
+        eq("phone bad", Boolean.FALSE, Boolean.valueOf(PultCore.isPhoneValid("+99 89")));
+        eq("phone short", Boolean.FALSE, Boolean.valueOf(PultCore.isPhoneValid("123")));
+        eq("id ok", Boolean.TRUE, Boolean.valueOf(PultCore.isIdValid("ovoz_up-2")));
+        eq("id bad", Boolean.FALSE, Boolean.valueOf(PultCore.isIdValid("a b")));
+        eq("id empty", Boolean.FALSE, Boolean.valueOf(PultCore.isIdValid("")));
+
         if (a.length == 5) {
             eq("python bilan mos", a[4], PultCore.sign(a[0], a[1], a[2], a[3]));
         }

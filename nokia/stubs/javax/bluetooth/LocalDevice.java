@@ -1,0 +1,1 @@
+package javax.bluetooth; public class LocalDevice { LocalDevice(){} public static LocalDevice getLocalDevice() throws BluetoothStateException {return null;} public DiscoveryAgent getDiscoveryAgent(){return null;} public String getFriendlyName(){return null;} public String getBluetoothAddress(){return null;} public static String getProperty(String p){return null;} }

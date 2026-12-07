@@ -1,0 +1,1 @@
+package javax.bluetooth; public class BluetoothConnectionException extends java.io.IOException { public BluetoothConnectionException(int e){} public BluetoothConnectionException(int e,String m){} public int getStatus(){return 0;} }

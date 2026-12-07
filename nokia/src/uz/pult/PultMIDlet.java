@@ -9,6 +9,7 @@ import java.util.Vector;
 
 import javax.microedition.lcdui.Alert;
 import javax.microedition.lcdui.AlertType;
+import javax.microedition.lcdui.ChoiceGroup;
 import javax.microedition.lcdui.Command;
 import javax.microedition.lcdui.CommandListener;
 import javax.microedition.lcdui.Display;
@@ -23,44 +24,72 @@ import javax.microedition.midlet.MIDlet;
 import javax.microedition.rms.RecordStore;
 import javax.microedition.rms.RecordStoreException;
 
-/** NokiaPult - kompyuter/telefonni Nokia orqali boshqarish pulti. */
+/** NokiaPult - kompyuter/telefonni Nokia orqali boshqarish pulti (Internet, Bluetooth, SMS). */
 public final class PultMIDlet extends MIDlet implements CommandListener {
 
     private static final String STORE = "pult";
+    static final int MODE_NET = 0;
+    static final int MODE_BT = 1;
+    static final int MODE_SMS = 2;
+
     private static final int TASK_PING = 1;
     private static final int TASK_LIST = 2;
     private static final int TASK_RUN = 3;
+    private static final int TASK_DEVICES = 4;
+    private static final int TASK_INQUIRY = 5;
+
+    private static final String[] MODE_NAMES = {"Internet", "Bluetooth", "SMS"};
+    private static final String[] MODE_TAGS = {"NET", "BT", "SMS"};
 
     private Display display;
 
     private final Command cmdExit = new Command("Chiqish", Command.EXIT, 9);
     private final Command cmdRefresh = new Command("Yangilash", Command.SCREEN, 2);
     private final Command cmdSettings = new Command("Sozlamalar", Command.SCREEN, 3);
+    private final Command cmdManual = new Command("Qo'lda buyruq", Command.SCREEN, 4);
     private final Command cmdRun = new Command("Bajarish", Command.ITEM, 1);
     private final Command cmdSave = new Command("Saqlash", Command.OK, 1);
     private final Command cmdPing = new Command("Tekshirish", Command.SCREEN, 2);
+    private final Command cmdPickBt = new Command("Bluetooth qurilma", Command.SCREEN, 3);
     private final Command cmdBack = new Command("Orqaga", Command.BACK, 5);
     private final Command cmdSend = new Command("Yuborish", Command.OK, 1);
     private final Command cmdAgain = new Command("Qayta", Command.SCREEN, 2);
     private final Command cmdCancel = new Command("Bekor", Command.CANCEL, 5);
+    private final Command cmdSearch = new Command("Qidirish", Command.SCREEN, 2);
+    private final Command cmdChoose = new Command("Tanlash", Command.ITEM, 1);
 
     private List mainList;
     private Form settingsForm;
+    private ChoiceGroup cgMode;
     private TextField tfUrl;
     private TextField tfPin;
+    private StringItem siBt;
+    private TextField tfSms;
     private TextBox argBox;
+    private TextBox manualBox;
     private Form waitForm;
     private StringItem waitText;
     private Form resultForm;
     private StringItem resultText;
+    private List btList;
 
+    private int mode = MODE_NET;
     private String baseUrl;
     private String pin = "";
+    private String btAddr = "";
+    private String btName = "";
+    private String smsNumber = "";
+    private int smsCounter;
+
     private Vector commands = new Vector();
+    private Vector btDevices = new Vector();
     private String[] pendingCmd;
     private String pendingArg = "";
     private String[] lastCmd;
     private String lastArg = "";
+
+    private BtApi bt;
+    private SmsApi sms;
 
     /** Har bir so'rov raqami: eskirgan javoblarni e'tiborsiz qoldirish uchun. */
     private int requestSeq;
@@ -74,11 +103,13 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
         display = Display.getDisplay(this);
         buildUi();
         loadSettings();
-        if (baseUrl == null || pin.length() == 0) {
+        if (!isConfigured()) {
             showSettings();
         } else {
             display.setCurrent(mainList);
-            startTask(TASK_LIST, null, "");
+            if (mode != MODE_SMS) {
+                startTask(TASK_LIST, null, "");
+            }
         }
     }
 
@@ -86,6 +117,22 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
     }
 
     protected void destroyApp(boolean unconditional) {
+        if (bt != null) {
+            bt.close();
+        }
+    }
+
+    private boolean isConfigured() {
+        if (pin.length() < 4) {
+            return false;
+        }
+        if (mode == MODE_NET) {
+            return baseUrl != null;
+        }
+        if (mode == MODE_BT) {
+            return btAddr.length() > 0;
+        }
+        return PultCore.isPhoneValid(smsNumber);
     }
 
     // ---------------- UI ----------------
@@ -95,18 +142,29 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
         mainList.setSelectCommand(cmdRun);
         mainList.addCommand(cmdRefresh);
         mainList.addCommand(cmdSettings);
+        mainList.addCommand(cmdManual);
         mainList.addCommand(cmdExit);
         mainList.setCommandListener(this);
 
         settingsForm = new Form("Sozlamalar");
-        tfUrl = new TextField("Server manzili", "", 120, TextField.URL);
+        cgMode = new ChoiceGroup("Ulanish turi", ChoiceGroup.EXCLUSIVE);
+        for (int i = 0; i < MODE_NAMES.length; i++) {
+            cgMode.append(MODE_NAMES[i], null);
+        }
+        tfUrl = new TextField("Server manzili (Internet)", "", 120, TextField.URL);
         tfPin = new TextField("PIN", "", 32, TextField.ANY | TextField.PASSWORD);
+        siBt = new StringItem("Bluetooth qurilma", "tanlanmagan");
+        tfSms = new TextField("Telefon raqami (SMS)", "", 16, TextField.PHONENUMBER);
+        settingsForm.append(cgMode);
         settingsForm.append(tfUrl);
         settingsForm.append(tfPin);
+        settingsForm.append(siBt);
+        settingsForm.append(tfSms);
         settingsForm.append(new StringItem(null,
-                "Masalan: abc.ngrok-free.app yoki 1.2.3.4:8080 (http:// shart emas)"));
+                "Internet: abc.ngrok-free.dev. Bluetooth: Variantlar > Bluetooth qurilma. SMS: Redmi raqami."));
         settingsForm.addCommand(cmdSave);
         settingsForm.addCommand(cmdPing);
+        settingsForm.addCommand(cmdPickBt);
         settingsForm.addCommand(cmdExit);
         settingsForm.setCommandListener(this);
 
@@ -114,6 +172,11 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
         argBox.addCommand(cmdSend);
         argBox.addCommand(cmdBack);
         argBox.setCommandListener(this);
+
+        manualBox = new TextBox("Buyruq [argument]", "", 140, TextField.ANY);
+        manualBox.addCommand(cmdSend);
+        manualBox.addCommand(cmdBack);
+        manualBox.setCommandListener(this);
 
         waitForm = new Form("Kuting...");
         waitText = new StringItem(null, "");
@@ -128,12 +191,21 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
         resultForm.addCommand(cmdBack);
         resultForm.addCommand(cmdAgain);
         resultForm.setCommandListener(this);
+
+        btList = new List("Bluetooth qurilmalar", List.IMPLICIT);
+        btList.setSelectCommand(cmdChoose);
+        btList.addCommand(cmdSearch);
+        btList.addCommand(cmdBack);
+        btList.setCommandListener(this);
     }
 
     private void showSettings() {
+        cgMode.setSelectedIndex(mode, true);
         tfUrl.setString(baseUrl == null ? "" : baseUrl);
         tfPin.setString(pin);
-        if (baseUrl != null) {
+        siBt.setText(btAddr.length() == 0 ? "tanlanmagan" : btName);
+        tfSms.setString(smsNumber);
+        if (isConfigured()) {
             settingsForm.addCommand(cmdBack);
         }
         display.setCurrent(settingsForm);
@@ -149,11 +221,11 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
                 mainList.append(c[1], null);
             }
         }
+        StringBuffer t = new StringBuffer("NokiaPult [").append(MODE_TAGS[mode]).append(']');
         if (commands.size() == 0) {
-            mainList.setTitle("NokiaPult (bo'sh)");
-        } else {
-            mainList.setTitle("NokiaPult");
+            t.append(" bo'sh");
         }
+        mainList.setTitle(t.toString());
     }
 
     private void showError(String text, Displayable next) {
@@ -170,43 +242,12 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
 
     public void commandAction(Command c, Displayable d) {
         if (c == cmdExit) {
+            destroyApp(true);
             notifyDestroyed();
         } else if (d == mainList) {
-            if (c == cmdRun || c == List.SELECT_COMMAND) {
-                int i = mainList.getSelectedIndex();
-                if (i >= 0 && i < commands.size()) {
-                    onCommandChosen((String[]) commands.elementAt(i));
-                }
-            } else if (c == cmdRefresh) {
-                startTask(TASK_LIST, null, "");
-            } else if (c == cmdSettings) {
-                showSettings();
-            }
+            onMainCommand(c);
         } else if (d == settingsForm) {
-            if (c == cmdSave || c == cmdPing) {
-                String u = PultCore.normalizeBase(tfUrl.getString());
-                String p = tfPin.getString().trim();
-                if (u == null) {
-                    showError("Server manzilini kiriting", settingsForm);
-                    return;
-                }
-                if (p.length() < 4) {
-                    showError("PIN kamida 4 belgi", settingsForm);
-                    return;
-                }
-                baseUrl = u;
-                pin = p;
-                saveSettings();
-                settingsForm.addCommand(cmdBack);
-                if (c == cmdPing) {
-                    startTask(TASK_PING, null, "");
-                } else {
-                    display.setCurrent(mainList);
-                    startTask(TASK_LIST, null, "");
-                }
-            } else if (c == cmdBack) {
-                display.setCurrent(mainList);
-            }
+            onSettingsCommand(c);
         } else if (d == argBox) {
             if (c == cmdSend) {
                 String a = argBox.getString().trim();
@@ -215,6 +256,12 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
                     return;
                 }
                 startTask(TASK_RUN, pendingCmd, a);
+            } else {
+                display.setCurrent(mainList);
+            }
+        } else if (d == manualBox) {
+            if (c == cmdSend) {
+                onManualSend();
             } else {
                 display.setCurrent(mainList);
             }
@@ -227,7 +274,107 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
             } else {
                 display.setCurrent(mainList);
             }
+        } else if (d == btList) {
+            if (c == cmdChoose || c == List.SELECT_COMMAND) {
+                int i = btList.getSelectedIndex();
+                if (i >= 0 && i < btDevices.size()) {
+                    String[] dev = (String[]) btDevices.elementAt(i);
+                    btName = dev[0];
+                    btAddr = dev[1];
+                    siBt.setText(btName);
+                    cgMode.setSelectedIndex(MODE_BT, true);
+                }
+                display.setCurrent(settingsForm);
+            } else if (c == cmdSearch) {
+                startTask(TASK_INQUIRY, null, "");
+            } else {
+                display.setCurrent(settingsForm);
+            }
         }
+    }
+
+    private void onMainCommand(Command c) {
+        if (c == cmdRun || c == List.SELECT_COMMAND) {
+            int i = mainList.getSelectedIndex();
+            if (i >= 0 && i < commands.size()) {
+                onCommandChosen((String[]) commands.elementAt(i));
+            }
+        } else if (c == cmdRefresh) {
+            if (mode == MODE_SMS) {
+                showError("SMS rejimida ro'yxat olinmaydi. Ro'yxatni bir marta Internet yoki Bluetooth orqali yangilang "
+                        + "yoki 'Qo'lda buyruq' dan foydalaning.", mainList);
+            } else {
+                startTask(TASK_LIST, null, "");
+            }
+        } else if (c == cmdSettings) {
+            showSettings();
+        } else if (c == cmdManual) {
+            display.setCurrent(manualBox);
+        }
+    }
+
+    private void onSettingsCommand(Command c) {
+        if (c == cmdPickBt) {
+            if (getBt() == null) {
+                showError("Bu telefonda Java Bluetooth (JSR-82) yo'q.", settingsForm);
+                return;
+            }
+            startTask(TASK_DEVICES, null, "");
+        } else if (c == cmdSave || c == cmdPing) {
+            int m = cgMode.getSelectedIndex();
+            String u = PultCore.normalizeBase(tfUrl.getString());
+            String p = tfPin.getString().trim();
+            String s = tfSms.getString().trim();
+            if (p.length() < 4) {
+                showError("PIN kamida 4 belgi", settingsForm);
+                return;
+            }
+            if (m == MODE_NET && u == null) {
+                showError("Server manzilini kiriting", settingsForm);
+                return;
+            }
+            if (m == MODE_BT && btAddr.length() == 0) {
+                showError("Avval Variantlar > Bluetooth qurilma dan Redmi ni tanlang", settingsForm);
+                return;
+            }
+            if (m == MODE_SMS && !PultCore.isPhoneValid(s)) {
+                showError("Telefon raqamini to'g'ri kiriting, masalan +998901234567", settingsForm);
+                return;
+            }
+            mode = m;
+            baseUrl = u;
+            pin = p;
+            smsNumber = s;
+            saveSettings();
+            settingsForm.addCommand(cmdBack);
+            fillList();
+            if (c == cmdPing) {
+                startTask(TASK_PING, null, "");
+            } else {
+                display.setCurrent(mainList);
+                if (mode != MODE_SMS) {
+                    startTask(TASK_LIST, null, "");
+                }
+            }
+        } else if (c == cmdBack) {
+            display.setCurrent(mainList);
+        }
+    }
+
+    private void onManualSend() {
+        String t = manualBox.getString().trim();
+        int sp = t.indexOf(' ');
+        String id = sp < 0 ? t : t.substring(0, sp);
+        String arg = sp < 0 ? "" : t.substring(sp + 1).trim();
+        if (!PultCore.isIdValid(id)) {
+            showError("Buyruq nomi: lotin harf, raqam, _ - (masalan: holat)", manualBox);
+            return;
+        }
+        if (!PultCore.isArgValid(arg)) {
+            showError("Argumentda ruxsat etilmagan belgi bor", manualBox);
+            return;
+        }
+        startTask(TASK_RUN, new String[] {id, id, arg.length() > 0 ? "1" : "0"}, arg);
     }
 
     private void onCommandChosen(String[] cmd) {
@@ -241,42 +388,66 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
         }
     }
 
-    // ---------------- tarmoq ----------------
+    // ---------------- ixtiyoriy API lar (lazy) ----------------
+
+    private BtApi getBt() {
+        if (bt == null) {
+            try {
+                bt = (BtApi) Class.forName("uz.pult.BtLink").newInstance();
+            } catch (Throwable e) {
+                bt = null;
+            }
+        }
+        return bt;
+    }
+
+    private SmsApi getSms() {
+        if (sms == null) {
+            try {
+                sms = (SmsApi) Class.forName("uz.pult.SmsSender").newInstance();
+            } catch (Throwable e) {
+                sms = null;
+            }
+        }
+        return sms;
+    }
+
+    // ---------------- fon vazifalari ----------------
 
     private void startTask(final int kind, final String[] cmd, final String arg) {
-        if (baseUrl == null) {
-            showSettings();
-            return;
-        }
         requestSeq++;
         final int seq = requestSeq;
-        final String base = baseUrl;
-        final String key = pin;
         if (kind == TASK_RUN) {
             pendingArg = arg;
-            waitText.setText(new StringBuffer(cmd[1]).append("\nyuborilmoqda...").toString());
+            waitText.setText(new StringBuffer(cmd[1]).append("\nyuborilmoqda (").append(MODE_NAMES[mode])
+                    .append(")...").toString());
         } else if (kind == TASK_LIST) {
             waitText.setText("Buyruqlar ro'yxati olinmoqda...");
+        } else if (kind == TASK_DEVICES) {
+            waitText.setText("Bluetooth qurilmalar...");
+        } else if (kind == TASK_INQUIRY) {
+            waitText.setText("Atrofdagi qurilmalar qidirilmoqda (10-30 s)...");
         } else {
-            waitText.setText(new StringBuffer("Ulanmoqda:\n").append(base).toString());
+            waitText.setText(new StringBuffer("Tekshirilmoqda: ").append(MODE_NAMES[mode]).toString());
         }
         display.setCurrent(waitForm);
         new Thread(new Runnable() {
             public void run() {
-                String result;
+                String result = null;
                 String err = null;
                 try {
-                    result = doTask(kind, base, key, cmd, arg);
+                    result = doTask(kind, cmd, arg);
                 } catch (SecurityException e) {
-                    result = null;
-                    err = "Internetga ruxsat berilmadi. Ilova sozlamalarida tarmoqqa ruxsat bering.";
+                    err = "Ruxsat berilmadi. Ilova ruxsatlarida (Tarmoq / Ulanish / Xabarlar) ruxsat bering.";
                 } catch (IOException e) {
-                    result = null;
                     err = new StringBuffer("Ulanib bo'lmadi: ").append(String.valueOf(e.getMessage()))
-                            .append("\nKompyuter, server va ngrok yoqilganini tekshiring.").toString();
+                            .append(hint()).toString();
                 } catch (RuntimeException e) {
-                    result = null;
                     err = new StringBuffer("Kutilmagan xato: ").append(e.toString()).toString();
+                } finally {
+                    if (bt != null) {
+                        bt.close();
+                    }
                 }
                 if (seq != requestSeq) {
                     return; // foydalanuvchi bekor qildi
@@ -286,38 +457,107 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
         }).start();
     }
 
-    /** Fon oqimida ishlaydi. Server javobini qaytaradi. */
-    private String doTask(int kind, String base, String key, String[] cmd, String arg) throws IOException {
-        if (kind == TASK_PING) {
-            return Net.get(new StringBuffer(base).append("/api/ping").toString());
+    private String hint() {
+        if (mode == MODE_BT) {
+            return "\nRedmi da Bluetooth va PultKoprik yoqilganini tekshiring.";
         }
-        String nb = Net.get(new StringBuffer(base).append("/api/nonce").toString());
-        String nonce = PultCore.parseNonce(nb);
+        if (mode == MODE_SMS) {
+            return "\nBalans va raqamni tekshiring.";
+        }
+        return "\nInternet, server va ngrok yoqilganini tekshiring.";
+    }
+
+    private Transport transport() throws IOException {
+        if (mode == MODE_BT) {
+            BtApi b = getBt();
+            if (b == null) {
+                throw new IOException("Bu telefonda Java Bluetooth (JSR-82) yo'q");
+            }
+            b.setTarget(btAddr);
+            return b;
+        }
+        return new HttpTransport(baseUrl);
+    }
+
+    /** Fon oqimida ishlaydi. Server javobini (yoki SMS holatini) qaytaradi. */
+    private String doTask(int kind, String[] cmd, String arg) throws IOException {
+        if (kind == TASK_DEVICES || kind == TASK_INQUIRY) {
+            BtApi b = getBt();
+            if (b == null) {
+                throw new IOException("Bu telefonda Java Bluetooth (JSR-82) yo'q");
+            }
+            btDevices = b.devices(kind == TASK_INQUIRY);
+            return "OK";
+        }
+        if (mode == MODE_SMS) {
+            return doSms(kind, cmd, arg);
+        }
+        Transport t = transport();
+        if (kind == TASK_PING) {
+            return t.get("/api/ping");
+        }
+        String nonce = PultCore.parseNonce(t.get("/api/nonce"));
         if (nonce == null) {
-            return nb;
+            throw new IOException("Server kod (nonce) bermadi");
         }
         if (kind == TASK_LIST) {
-            String sig = PultCore.sign(key, nonce, "list", "");
-            return Net.get(PultCore.listUrl(base, nonce, sig));
+            String sig = PultCore.sign(pin, nonce, "list", "");
+            return t.get(PultCore.listUrl("", nonce, sig));
         }
-        String sig = PultCore.sign(key, nonce, cmd[0], arg);
-        return Net.get(PultCore.runUrl(base, cmd[0], arg, nonce, sig));
+        String sig = PultCore.sign(pin, nonce, cmd[0], arg);
+        return t.get(PultCore.runUrl("", cmd[0], arg, nonce, sig));
+    }
+
+    private String doSms(int kind, String[] cmd, String arg) throws IOException {
+        SmsApi s = getSms();
+        if (s == null) {
+            throw new IOException("Bu telefonda Java SMS (JSR-120) yo'q");
+        }
+        if (kind == TASK_LIST) {
+            return "ERR SMS rejimida ro'yxat olinmaydi";
+        }
+        String id = kind == TASK_PING ? "ping" : cmd[0];
+        String a = kind == TASK_PING ? "" : arg;
+        int ctr = smsCounter + 1;
+        s.send(smsNumber, PultCore.smsText(pin, ctr, id, a));
+        smsCounter = ctr;
+        saveCounter();
+        return new StringBuffer("OK\nSMS yuborildi (#").append(ctr)
+                .append(").\nJavob SMS bo'lib keladi.").toString();
     }
 
     private void onTaskDone(int kind, String[] cmd, String arg, String body, String err) {
+        Displayable back = (kind == TASK_PING || kind == TASK_DEVICES) ? (Displayable) settingsForm
+                : (kind == TASK_INQUIRY ? (Displayable) btList : (Displayable) mainList);
         if (err != null) {
-            showError(err, kind == TASK_PING ? (Displayable) settingsForm : (Displayable) mainList);
+            showError(err, back);
+            return;
+        }
+        if (kind == TASK_DEVICES || kind == TASK_INQUIRY) {
+            btList.deleteAll();
+            for (int i = 0; i < btDevices.size(); i++) {
+                btList.append(((String[]) btDevices.elementAt(i))[0], null);
+            }
+            if (btDevices.size() == 0) {
+                showError("Qurilma yo'q. Avval Nokia va Redmi ni Bluetooth orqali bog'lang (juftlang) yoki 'Qidirish' ni bosing.",
+                        btList);
+            } else {
+                display.setCurrent(btList);
+            }
             return;
         }
         if (body != null && body.trim().startsWith("<")) {
             showError("Server o'rniga HTML sahifa keldi. Manzil to'g'rimi? (ngrok ogohlantirish sahifasi bo'lishi mumkin)",
-                    kind == TASK_PING ? (Displayable) settingsForm : (Displayable) mainList);
+                    back);
             return;
         }
         if (kind == TASK_PING) {
             if (PultCore.isOk(body)) {
-                showInfo(new StringBuffer("Server topildi:\n").append(body.trim()).toString(), mainList);
-                startTaskLater();
+                String t = mode == MODE_SMS ? PultCore.okPayload(body) : body.trim();
+                showInfo(new StringBuffer("Ulanish bor:\n").append(t).toString(), mainList);
+                if (mode != MODE_SMS) {
+                    startTaskLater();
+                }
             } else {
                 showError(PultCore.errorText(body), settingsForm);
             }
@@ -360,16 +600,17 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
     }
 
     // ---------------- saqlash (RMS) ----------------
+    // 1: sozlamalar, 2: oxirgi ro'yxat, 3: SMS hisoblagichi
 
     private void loadSettings() {
         RecordStore rs = null;
         try {
             rs = RecordStore.openRecordStore(STORE, true);
             if (rs.getNumRecords() >= 1) {
-                DataInputStream in = new DataInputStream(new ByteArrayInputStream(rs.getRecord(1)));
-                String u = in.readUTF();
-                pin = in.readUTF();
-                baseUrl = PultCore.normalizeBase(u);
+                byte[] b = rs.getRecord(1);
+                if (b != null) {
+                    readSettings(b);
+                }
             }
             if (rs.getNumRecords() >= 2) {
                 byte[] b = rs.getRecord(2);
@@ -377,16 +618,37 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
                     Vector v = PultCore.parseList(PultCore.fromUtf8(b, b.length));
                     if (v != null) {
                         commands = v;
-                        fillList();
                     }
+                }
+            }
+            if (rs.getNumRecords() >= 3) {
+                byte[] b = rs.getRecord(3);
+                if (b != null && b.length == 4) {
+                    smsCounter = ((b[0] & 0xff) << 24) | ((b[1] & 0xff) << 16) | ((b[2] & 0xff) << 8) | (b[3] & 0xff);
                 }
             }
         } catch (RecordStoreException e) {
             baseUrl = null;
-        } catch (IOException e) {
-            baseUrl = null;
         } finally {
             closeQuietly(rs);
+        }
+        fillList();
+    }
+
+    private void readSettings(byte[] b) {
+        DataInputStream in = new DataInputStream(new ByteArrayInputStream(b));
+        try {
+            String u = in.readUTF();
+            pin = in.readUTF();
+            baseUrl = PultCore.normalizeBase(u);
+            // v1.1 maydonlari (v1.0 da yo'q - EOF bo'lsa standart qiymatlar qoladi)
+            int m = in.readInt();
+            mode = (m >= MODE_NET && m <= MODE_SMS) ? m : MODE_NET;
+            btAddr = in.readUTF();
+            btName = in.readUTF();
+            smsNumber = in.readUTF();
+        } catch (IOException e) {
+            // eski format yoki buzilgan - o'qilgan qismi qoladi
         }
     }
 
@@ -394,12 +656,21 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
         try {
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
             DataOutputStream out = new DataOutputStream(bos);
-            out.writeUTF(baseUrl);
+            out.writeUTF(baseUrl == null ? "" : baseUrl);
             out.writeUTF(pin);
+            out.writeInt(mode);
+            out.writeUTF(btAddr);
+            out.writeUTF(btName);
+            out.writeUTF(smsNumber);
             putRecord(1, bos.toByteArray());
         } catch (IOException e) {
             showError("Sozlamani saqlab bo'lmadi", settingsForm);
         }
+    }
+
+    private void saveCounter() {
+        int v = smsCounter;
+        putRecord(3, new byte[] {(byte) (v >>> 24), (byte) (v >>> 16), (byte) (v >>> 8), (byte) v});
     }
 
     private void saveList(String body) {

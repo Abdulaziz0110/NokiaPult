@@ -1,0 +1,1 @@
+package javax.wireless.messaging; public interface MessageConnection extends javax.microedition.io.Connection { String TEXT_MESSAGE="text"; Message newMessage(String type); void send(Message m) throws java.io.IOException; }

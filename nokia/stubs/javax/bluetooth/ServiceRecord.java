@@ -1,0 +1,1 @@
+package javax.bluetooth; public interface ServiceRecord { int NOAUTHENTICATE_NOENCRYPT=0x00; int AUTHENTICATE_NOENCRYPT=0x01; int AUTHENTICATE_ENCRYPT=0x02; String getConnectionURL(int requiredSecurity, boolean mustBeMaster); RemoteDevice getHostDevice(); }

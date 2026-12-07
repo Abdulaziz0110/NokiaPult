@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")"
 PROGUARD_JAR="${PROGUARD_JAR:-../../tools/proguard-7.6.1/lib/proguard.jar}"
-VER="1.0.0"
+VER="1.1.0"
 B=build
 rm -rf "$B" dist
 mkdir -p "$B/stubs" "$B/classes" "$B/jar" dist

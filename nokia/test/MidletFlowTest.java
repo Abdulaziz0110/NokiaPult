@@ -1,5 +1,6 @@
+import javax.bluetooth.DiscoveryAgent;
 import javax.microedition.io.Connector;
-import javax.microedition.lcdui.Alert;
+import javax.microedition.lcdui.ChoiceGroup;
 import javax.microedition.lcdui.Display;
 import javax.microedition.lcdui.Displayable;
 import javax.microedition.lcdui.Form;
@@ -12,8 +13,9 @@ import javax.microedition.midlet.MIDlet;
 import uz.pult.PultMIDlet;
 
 /**
- * PultMIDlet ning haqiqiy kodini soxta lcdui/io/rms ustida, haqiqiy pult.py serverga qarshi
- * boshdan-oxir sinaydi. Argument: server porti, server PIN.
+ * PultMIDlet ning haqiqiy kodini soxta lcdui/io/rms/bluetooth/sms ustida, haqiqiy pult.py serverga qarshi
+ * boshdan-oxir sinaydi: Internet, Bluetooth (ko'prik simulyatori orqali) va SMS rejimlari.
+ * Argumentlar: server porti, server PIN, Python hisoblagan kutilgan SMS ("NP1 1 salom <imzo>").
  */
 public class MidletFlowTest {
     static final Display D = Display.I;
@@ -31,6 +33,11 @@ public class MidletFlowTest {
                 + " | alert=" + (D.lastAlert == null ? null : D.lastAlert.title + ": " + D.lastAlert.text));
     }
 
+    static void check(String what, boolean ok) {
+        if (!ok) throw new AssertionError(what);
+        System.out.println("  OK " + (++step) + ": " + what);
+    }
+
     static String title(Displayable d) { return d == null ? null : d.getTitle(); }
 
     static String resultText() {
@@ -43,54 +50,59 @@ public class MidletFlowTest {
         throw new AssertionError("ro'yxatda yo'q: " + s + " " + l.items);
     }
 
+    static ChoiceGroup mode(Form s) { return (ChoiceGroup) s.items.elementAt(0); }
+    static TextField url(Form s) { return (TextField) s.items.elementAt(1); }
+    static TextField pinF(Form s) { return (TextField) s.items.elementAt(2); }
+    static StringItem bt(Form s) { return (StringItem) s.items.elementAt(3); }
+    static TextField smsF(Form s) { return (TextField) s.items.elementAt(4); }
+
+    static Form openSettings(List l) throws Exception {
+        l.fire("Sozlamalar");
+        waitFor("Sozlamalar ochildi", () -> "Sozlamalar".equals(title(D.current)));
+        return (Form) D.current;
+    }
+
     public static void main(String[] a) throws Exception {
         final String port = a[0];
         final String pin = a[1];
+        final String expectSms1 = a[2];
         final String base = "127.0.0.1:" + port + "/";
 
+        System.out.println("-- Internet rejimi");
         PultMIDlet m = new PultMIDlet();
         m._start();
         waitFor("birinchi ishga tushishda Sozlamalar", () -> "Sozlamalar".equals(title(D.current)));
         Form s = (Form) D.current;
-        TextField url = (TextField) s.items.elementAt(0);
-        TextField pinF = (TextField) s.items.elementAt(1);
+        check("3 ta rejim: " + mode(s).items, mode(s).size() == 3 && mode(s).getSelectedIndex() == 0);
 
-        // bo'sh manzil
         D.lastAlert = null;
+        pinF(s).setString(pin);
         s.fire("Saqlash");
         waitFor("bo'sh manzil -> xato", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Server manzilini"));
 
-        // noto'g'ri PIN
-        url.setString(base);
-        pinF.setString("0000");
+        url(s).setString(base);
+        pinF(s).setString("0000");
         D.lastAlert = null;
         s.fire("Saqlash");
         waitFor("noto'g'ri PIN -> xato alert", () -> D.lastAlert != null && D.lastAlert.text.indexOf("PIN") >= 0);
 
-        // to'g'ri PIN + Tekshirish (ping)
         D.current = s;
-        pinF.setString(pin);
+        pinF(s).setString(pin);
         D.lastAlert = null;
         s.fire("Tekshirish");
-        waitFor("ping -> 'Server topildi'", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Server topildi"));
+        waitFor("ping -> 'Ulanish bor'", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Ulanish bor"));
         waitFor("ping dan keyin ro'yxat yuklandi", () -> D.current instanceof List && ((List) D.current).size() >= 3);
         final List list = (List) D.current;
-        System.out.println("     ro'yxat: " + list.items);
+        check("sarlavhada [NET]: " + list.getTitle(), list.getTitle().indexOf("[NET]") > 0);
 
-        // oddiy buyruq
         list.select(indexOf(list, "Salom"));
         waitFor("'Salom' natijasi", () -> "Salom".equals(title(D.current)) && resultText().indexOf("salom dunyo") >= 0);
-        System.out.println("     natija: " + resultText().replace('\n', '|'));
-
-        // Qayta
         Form res = (Form) D.current;
         ((StringItem) res.items.elementAt(0)).setText("");
         res.fire("Qayta");
         waitFor("'Qayta' yana bajardi", () -> D.current == res && resultText().indexOf("salom dunyo") >= 0);
         res.fire("Orqaga");
-        waitFor("Orqaga -> ro'yxat", () -> D.current == list);
 
-        // argumentli buyruq
         list.select(indexOf(list, "Echo"));
         waitFor("argument oynasi", () -> D.current instanceof TextBox);
         TextBox tb = (TextBox) D.current;
@@ -102,48 +114,129 @@ public class MidletFlowTest {
         tb.fire("Yuborish");
         waitFor("argumentli natija", () -> "Echo".equals(title(D.current))
                 && resultText().indexOf("Salom o’rtoq + 5") >= 0);
-
-        // server xatosi (ERR) natija oynasida
         ((Form) D.current).fire("Orqaga");
+
         list.select(indexOf(list, "Kod3"));
-        waitFor("chiqish kodi 3 ko'rsatildi", () -> "Kod3".equals(title(D.current)) && resultText().startsWith("kod=3"));
+        waitFor("chiqish kodi 3", () -> "Kod3".equals(title(D.current)) && resultText().startsWith("kod=3"));
         ((Form) D.current).fire("Orqaga");
 
-        // Bekor qilish: sekin buyruq, javob kelsa ham ro'yxatda qolish kerak
         list.select(indexOf(list, "Sekin"));
         waitFor("kutish oynasi", () -> "Kuting...".equals(title(D.current)));
         ((Form) D.current).fire("Bekor");
         waitFor("Bekor -> ro'yxat", () -> D.current == list);
         Thread.sleep(2500);
-        if (D.current != list) throw new AssertionError("bekor qilingan javob ekranni almashtirdi");
-        System.out.println("  OK " + (++step) + ": bekor qilingan javob e'tiborsiz qoldi");
+        check("bekor qilingan javob e'tiborsiz qoldi", D.current == list);
 
-        // Qayta ishga tushirish: sozlama va ro'yxat RMS da saqlangan
+        // qo'lda buyruq
+        list.fire("Qo'lda buyruq");
+        waitFor("qo'lda buyruq oynasi", () -> D.current instanceof TextBox && "Buyruq [argument]".equals(title(D.current)));
+        TextBox mb = (TextBox) D.current;
+        mb.setString("echo Qo'lda 7");
+        mb.fire("Yuborish");
+        waitFor("qo'lda buyruq natijasi", () -> "echo".equals(title(D.current)) && resultText().indexOf("Qo’lda 7") >= 0);
+        ((Form) D.current).fire("Orqaga");
+
+        System.out.println("-- Bluetooth rejimi");
+        BtBridgeSim sim = new BtBridgeSim("http://127.0.0.1:" + port);
+        Connector.btPort = sim.port();
+        s = openSettings(list);
+        final Form sf = s;
+        s.fire("Bluetooth qurilma");
+        waitFor("juftlangan qurilmalar ro'yxati", () -> D.current instanceof List
+                && "Bluetooth qurilmalar".equals(title(D.current)) && ((List) D.current).size() == 1);
+        final List bl = (List) D.current;
+        check("nomi o'qildi: " + bl.items, "Redmi Note".equals(bl.items.elementAt(0)));
+        bl.fire("Qidirish");
+        waitFor("qidiruvdan keyin 2 ta qurilma (takrorsiz)", () -> D.current == bl && bl.size() == 2);
+        bl.select(indexOf(bl, "Redmi Note"));
+        waitFor("tanlandi -> Sozlamalar, rejim BT", () -> D.current == sf && mode(sf).getSelectedIndex() == 1
+                && "Redmi Note".equals(bt(sf).getText()));
+        D.lastAlert = null;
+        sf.fire("Tekshirish");
+        waitFor("BT ping -> 'Ulanish bor'", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Ulanish bor"));
+        waitFor("BT orqali ro'yxat", () -> D.current == list && list.getTitle().indexOf("[BT]") > 0 && list.size() >= 3);
+        list.select(indexOf(list, "Salom"));
+        waitFor("BT orqali 'Salom' natijasi", () -> "Salom".equals(title(D.current)) && resultText().indexOf("salom dunyo") >= 0);
+        ((Form) D.current).fire("Orqaga");
+        list.select(indexOf(list, "Echo"));
+        waitFor("BT argument oynasi", () -> D.current instanceof TextBox);
+        ((TextBox) D.current).setString("BT ishlayapti");
+        ((TextBox) D.current).fire("Yuborish");
+        waitFor("BT argumentli natija", () -> "Echo".equals(title(D.current)) && resultText().indexOf("BT ishlayapti") >= 0);
+        ((Form) D.current).fire("Orqaga");
+        check("ko'prik so'rovlari: " + sim.seen.size() + ", birinchisi " + sim.seen.elementAt(0),
+                sim.seen.contains("GET /api/ping") && sim.seen.contains("GET /api/nonce"));
+        check("xizmat qidiruvi keshlandi (qidiruvlar=" + DiscoveryAgent.searches + ")", DiscoveryAgent.searches == 1);
+        sim.stop();
+        Connector.btPort = -1;
+        D.lastAlert = null;
+        list.select(indexOf(list, "Salom"));
+        waitFor("ko'prik o'chiq -> xato", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Ulanib")
+                && D.lastAlert.text.indexOf("PultKoprik") > 0);
+
+        System.out.println("-- SMS rejimi");
+        s = openSettings(list);
+        mode(s).setSelectedIndex(2, true);
+        smsF(s).setString("998");
+        D.lastAlert = null;
+        s.fire("Saqlash");
+        waitFor("noto'g'ri raqam -> xato", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Telefon raqamini"));
+        smsF(s).setString("+998901234567");
+        s.fire("Saqlash");
+        waitFor("SMS rejimida ro'yxat keshdan", () -> D.current == list && list.getTitle().indexOf("[SMS]") > 0
+                && list.size() >= 3);
+        list.select(indexOf(list, "Salom"));
+        waitFor("SMS yuborildi #1", () -> "Salom".equals(title(D.current)) && resultText().indexOf("SMS yuborildi (#1)") >= 0);
+        check("SMS matni Python bilan mos: " + Connector.smsSent.elementAt(0),
+                ("sms://+998901234567|" + expectSms1).equals(Connector.smsSent.elementAt(0)));
+        ((Form) D.current).fire("Orqaga");
+        list.select(indexOf(list, "Echo"));
+        waitFor("SMS argument oynasi", () -> D.current instanceof TextBox);
+        ((TextBox) D.current).setString("Salom o'rtoq");
+        ((TextBox) D.current).fire("Yuborish");
+        waitFor("SMS #2", () -> resultText().indexOf("(#2)") >= 0);
+        String sms2 = (String) Connector.smsSent.elementAt(1);
+        check("arg oxirida: " + sms2, sms2.startsWith("sms://+998901234567|NP1 2 echo ") && sms2.endsWith(" Salom o'rtoq"));
+        ((Form) D.current).fire("Orqaga");
+        D.lastAlert = null;
+        list.fire("Yangilash");
+        waitFor("SMS da ro'yxat yangilanmaydi -> tushuntirish", () -> D.lastAlert != null
+                && D.lastAlert.text.startsWith("SMS rejimida"));
+        s = openSettings(list);
+        D.lastAlert = null;
+        s.fire("Tekshirish");
+        waitFor("SMS ping yuborildi", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Ulanish bor")
+                && D.lastAlert.text.indexOf("#3") > 0);
+        check("ping SMS: " + Connector.smsSent.elementAt(2), ((String) Connector.smsSent.elementAt(2)).indexOf("|NP1 3 ping ") > 0);
+        Connector.smsFail = true;
+        D.current = list;
+        D.lastAlert = null;
+        list.select(indexOf(list, "Salom"));
+        waitFor("SMS yuborilmadi -> xato, hisoblagich oshmaydi", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Ulanib"));
+        Connector.smsFail = false;
+
+        // qayta ochilganda hisoblagich RMS da saqlangan
         PultMIDlet m2 = new PultMIDlet();
         D.current = null;
         m2._start();
-        waitFor("qayta ochilganda darhol ro'yxat (RMS)", () -> D.current instanceof List
-                && ((List) D.current).size() >= 3);
-
-        // Server o'chiq
+        waitFor("qayta ochildi: SMS rejimi, ro'yxat keshdan", () -> D.current instanceof List
+                && ((List) D.current).getTitle().indexOf("[SMS]") > 0);
         List l2 = (List) D.current;
-        l2.fire("Sozlamalar");
-        Form s2 = (Form) D.current;
-        ((TextField) s2.items.elementAt(0)).setString("127.0.0.1:1");
-        D.lastAlert = null;
-        s2.fire("Tekshirish");
-        waitFor("server o'chiq -> 'Ulanib bo'lmadi'", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Ulanib"));
+        l2.select(indexOf(l2, "Salom"));
+        waitFor("hisoblagich davom etdi #4", () -> D.current instanceof Form && resultText().indexOf("(#4)") >= 0);
 
-        // Chiqish
-        s2.fire("Chiqish");
-        if (!MIDlet.destroyed) throw new AssertionError("Chiqish ishlamadi");
-        System.out.println("  OK " + (++step) + ": Chiqish");
+        ((Form) D.current).fire("Orqaga");
+        l2.fire("Chiqish");
+        check("Chiqish", MIDlet.destroyed);
 
         for (int i = 0; i < Connector.log.size(); i++) {
             String u = (String) Connector.log.elementAt(i);
-            if (u.indexOf("k=") >= 0 || u.indexOf(pin) >= 0) throw new AssertionError("PIN URL da ochiq ketdi: " + u);
+            if (u.indexOf(pin) >= 0) throw new AssertionError("PIN ochiq ketdi: " + u);
         }
-        System.out.println("  OK " + (++step) + ": PIN hech bir URL da ochiq yuborilmadi (" + Connector.log.size() + " so'rov)");
+        for (int i = 0; i < Connector.smsSent.size(); i++) {
+            if (((String) Connector.smsSent.elementAt(i)).indexOf(pin) >= 0) throw new AssertionError("PIN SMS da ochiq");
+        }
+        check("PIN hech bir URL/SMS da ochiq yuborilmadi (" + Connector.log.size() + " ulanish)", true);
         System.out.println("HAMMASI O'TDI: " + step + " qadam");
         System.exit(0);
     }
