@@ -31,6 +31,21 @@ android {
         }
     }
 
+    // bt   - faqat Bluetooth (SMS ruxsatisiz, Play Protect bloklamaydi)
+    // full - Bluetooth + SMS (RECEIVE_SMS/SEND_SMS)
+    flavorDimensions += "mode"
+    productFlavors {
+        create("bt") {
+            dimension = "mode"
+            buildConfigField("boolean", "SMS_ENABLED", "false")
+        }
+        create("full") {
+            dimension = "mode"
+            versionNameSuffix = "-sms"
+            buildConfigField("boolean", "SMS_ENABLED", "true")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -52,6 +67,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     lint {

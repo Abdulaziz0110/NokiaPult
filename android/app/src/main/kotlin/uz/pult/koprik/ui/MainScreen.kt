@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import uz.pult.koprik.BuildConfig
 import uz.pult.koprik.R
 import uz.pult.koprik.bt.BridgeService
 import uz.pult.koprik.data.LogEntry
@@ -231,7 +232,7 @@ fun MainScreen(vm: MainViewModel) {
                     }
                 }
             }
-            item(key = "sms") {
+            if (BuildConfig.SMS_ENABLED) item(key = "sms") {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(stringResource(R.string.card_sms_title), style = MaterialTheme.typography.titleMedium)

@@ -187,19 +187,22 @@ jobs:
           set -o pipefail
           mkdir -p reports
           cd android
-          gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee ../reports/android-build.txt
-          cp app/build/outputs/apk/release/app-release.apk ../PultKoprik.apk
+          gradle :app:assembleBtRelease :app:assembleFullRelease --no-daemon --stacktrace 2>&1 | tee ../reports/android-build.txt
+          cp app/build/outputs/apk/bt/release/app-bt-release.apk ../PultKoprik.apk
+          cp app/build/outputs/apk/full/release/app-full-release.apk ../PultKoprik-SMS.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: PultKoprik-apk
-          path: PultKoprik.apk
+          path: |
+            PultKoprik.apk
+            PultKoprik-SMS.apk
 
       - name: Publish APK to Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" PultKoprik.apk --clobber
+        run: gh release upload "$TAG" PultKoprik.apk PultKoprik-SMS.apk --clobber
 
       - name: Unit tests + lint
         shell: bash
@@ -207,19 +210,20 @@ jobs:
           set -o pipefail
           mkdir -p reports
           cd android
-          gradle :core:engine:test :app:testReleaseUnitTest :app:lintRelease --no-daemon --continue 2>&1 | tee ../reports/android-tests.txt
+          gradle :core:engine:test :app:testBtReleaseUnitTest :app:lintBtRelease :app:lintFullRelease --no-daemon --continue 2>&1 | tee ../reports/android-tests.txt
 
       - name: Summarize lint
         if: always()
         run: |
           mkdir -p reports
-          F=$(ls android/app/build/reports/lint-results-release.xml 2>/dev/null | head -n 1)
+          F=$(ls android/app/build/reports/lint-results-*Release.xml 2>/dev/null | tr '\n' ' ')
           if [ -n "$F" ]; then
-            python3 - "$F" > reports/android-lint.txt <<'PY'
+            python3 - $F > reports/android-lint.txt <<'PY'
           import sys, xml.etree.ElementTree as ET
-          r = ET.parse(sys.argv[1]).getroot()
-          issues = r.findall('issue')
-          print("lint issues:", len(issues))
+          issues = []
+          for f in sys.argv[1:]:
+              issues += ET.parse(f).getroot().findall('issue')
+          print("lint issues:", len(issues), "files:", " ".join(sys.argv[1:]))
           for i in issues:
               loc = i.find('location')
               where = (loc.get('file', '') + ':' + loc.get('line', '')) if loc is not None else ''

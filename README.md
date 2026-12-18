@@ -108,7 +108,8 @@ Tayyor buyruqlar: holat, batareya, fonar yoq/o'chir, tebranish, bildirishnoma, o
 
 ## 6a. Bluetooth va SMS (PultKoprik)
 
-1. Redmi'ga `PultKoprik.apk` ni o'rnating (Release sahifasidan). Termux'da `pult.py` ishlab tursin.
+1. Redmi'ga `PultKoprik.apk` ni o'rnating (Release sahifasidan) — bu faqat Bluetooth versiyasi, Google Play Protect uni bloklamaydi.
+   SMS ham kerak bo'lsa `PultKoprik-SMS.apk` ni o'rnating (SMS ruxsati tufayli Play Protect bloklashi mumkin — Play Protect tekshiruvini vaqtincha o'chirib o'rnating). Termux'da `pult.py` ishlab tursin.
 2. PultKoprik → **Server**: manzil `http://127.0.0.1:8080` (Termux) yoki `http://192.168.x.x:8080` (uy kompyuteri), PIN — `pult.json` dagi PIN, **Saqlash** → **Serverni tekshirish**.
 3. **Bluetooth:** Redmi va Nokia'ni telefon sozlamalarida juftlang → PultKoprik'da **Bluetooth ko'prik** ni yoqing →
    Nokia NokiaPult → Sozlamalar → Variantlar → **Bluetooth qurilma** → Redmi → **Tekshirish**.
