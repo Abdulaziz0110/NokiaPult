@@ -30,16 +30,19 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
-VERSION = "1.0"
+VERSION = "1.1"
 NONCE_TTL = 120          # soniya
 MAX_NONCES = 200
 LOCK_AFTER = 5           # shuncha xato PIN dan keyin
 LOCK_SECONDS = 600       # blok muddati
 ARG_RE = re.compile(r"^[A-Za-z0-9 _.,:+'\-]{0,100}$")
 ID_RE = re.compile(r"^[A-Za-z0-9_\-]{1,32}$")
+KOPRIK_URL = "http://127.0.0.1:8081"
 
 
 def sha1_hex(text):
@@ -72,12 +75,18 @@ def load_config(path):
     for cid, c in cmds.items():
         if not ID_RE.match(cid):
             raise ConfigError("noto'g'ri buyruq id: %r (faqat harf, raqam, _ -)" % cid)
+        koprik = c.get("koprik")
         run = c.get("run")
         if isinstance(run, str):
             run = [run]
-        if not run or not all(isinstance(x, str) for x in run):
+        if koprik is not None:
+            if not isinstance(koprik, str) or not ID_RE.match(koprik):
+                raise ConfigError("%s: 'koprik' amal nomi noto'g'ri" % cid)
+            run = []
+        elif not run or not all(isinstance(x, str) for x in run):
             raise ConfigError("%s: 'run' ro'yxat bo'lishi kerak" % cid)
         clean[cid] = {
+            "koprik": koprik,
             "title": str(c.get("title", cid))[:40],
             "run": run,
             "shell": bool(c.get("shell", False)),
@@ -92,6 +101,7 @@ def load_config(path):
         "port": int(cfg.get("port", 8080)),
         "web_ui": bool(cfg.get("web_ui", True)),
         "max_output": int(cfg.get("max_output", 3000)),
+        "koprik_url": str(cfg.get("koprik_url", KOPRIK_URL)).rstrip("/"),
         "commands": clean,
     }
 
@@ -205,10 +215,39 @@ def run_command(cmd, arg, max_output):
     return head + ("\n" + text if text else "")
 
 
+def run_koprik(cfg, cmd, arg):
+    """Telefon amali: PultKoprik ilovasining lokal API siga (faqat 127.0.0.1) so'rov."""
+    if cmd["arg"]:
+        if not ARG_RE.match(arg):
+            return "ERR argumentda ruxsat etilmagan belgi bor"
+    else:
+        arg = ""
+    url = cfg["koprik_url"] + "/act?" + urlencode({"k": cfg["pin"], "a": cmd["koprik"], "v": arg})
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(url, timeout=cmd["timeout"]) as r:
+            body = r.read(64 * 1024).decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return "ERR PultKoprik HTTP %d" % e.code
+    except (urllib.error.URLError, OSError):
+        return "ERR PultKoprik javob bermadi. Redmi da PultKoprik ochib, 'Ko'prik xizmati' ni yoqing."
+    body = body.strip()
+    if body == "OK" or body.startswith("OK\n"):
+        text = body[3:].strip()
+        if len(text) > cfg["max_output"]:
+            text = text[:cfg["max_output"]] + "\n...(qisqartirildi)"
+        return "OK\nkod=0" + ("\n" + text if text else "")
+    if body.startswith("ERR "):
+        return body
+    return "ERR PultKoprik noma'lum javob"
+
+
 def execute(cfg, cid, arg):
     cmd = cfg["commands"].get(cid)
     if cmd is None:
         return "ERR buyruq topilmadi"
+    if cmd["koprik"]:
+        return run_koprik(cfg, cmd, arg)
     try:
         return "OK\n" + run_command(cmd, arg, cfg["max_output"])
     except subprocess.TimeoutExpired:

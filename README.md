@@ -106,6 +106,17 @@ Tayyor buyruqlar: holat, batareya, fonar yoq/o'chir, tebranish, bildirishnoma, o
 | `blok: ko'p noto'g'ri PIN` | 5 ta xato PIN → 10 daqiqa blok. Kuting yoki serverni qayta yoqing |
 | `Internetga ruxsat berilmadi` | 1-bo'limdagi ilova ruxsatlarini sozlang |
 
+## 6b. Telefon buyruqlari (fonar, ovoz, musiqa...) — Termux:API kerak emas
+
+Fonar, batareya, ovoz, musiqa, telefonni topish (jiring), tebranish, bildirishnoma va ovoz bilan o'qishni **PultKoprik** bajaradi
+(`pult-termux.json` dagi `"koprik": "torch_on"` kabi buyruqlar). Shart: PultKoprik'da **Ko'prik xizmati** yoqiq, PIN ikkala joyda bir xil.
+
+Serverni yangilash (PIN va ngrok domeni saqlanadi):
+```sh
+curl -sL https://github.com/Abdulaziz0110/NokiaPult/releases/download/nokiapult-latest/yangilash.sh | sh
+cd ~/pult && sh start_termux.sh
+```
+
 ## 6a. Bluetooth va SMS (PultKoprik)
 
 1. Redmi'ga `PultKoprik.apk` ni o'rnating (Release sahifasidan) — bu faqat Bluetooth versiyasi, Google Play Protect uni bloklamaydi.

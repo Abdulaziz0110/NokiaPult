@@ -108,7 +108,7 @@ jobs:
         run: |
           set -e
           (cd server && zip -qr ../NokiaPult-server.zip . -x "__pycache__/*")
-          gh release upload "$TAG" nokia/dist/NokiaPult.jar nokia/dist/NokiaPult.jad NokiaPult-server.zip --clobber
+          gh release upload "$TAG" nokia/dist/NokiaPult.jar nokia/dist/NokiaPult.jad NokiaPult-server.zip server/yangilash.sh --clobber
 
       - name: Tests (server + Nokia)
         run: |

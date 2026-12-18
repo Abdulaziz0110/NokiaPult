@@ -134,6 +134,91 @@ class ExecTest(unittest.TestCase):
         self.assertIn("salom\tSalom\t0", lines)
 
 
+class FakeKoprik:
+    """PultKoprik lokal API sining test o'rinbosari."""
+
+    def __init__(self):
+        import http.server
+        outer = self
+        self.seen = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query,
+                                                               keep_blank_values=True).items()}
+                outer.seen.append(q)
+                if q.get("k") != "5829":
+                    body = "ERR PIN"
+                elif q.get("a") == "torch_on":
+                    body = "OK\nFonar yoqildi"
+                elif q.get("a") == "say":
+                    body = "OK\n" + q.get("v", "")
+                else:
+                    body = "ERR noma'lum amal"
+                b = body.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(b)))
+                self.end_headers()
+                self.wfile.write(b)
+
+        import http.server as hs
+        self.srv = hs.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.url = "http://127.0.0.1:%d" % self.srv.server_address[1]
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+
+    def stop(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+
+
+class KoprikTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.fake = FakeKoprik()
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, "c.json")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump({"pin": "5829", "koprik_url": cls.fake.url + "/", "commands": {
+                "fonar": {"title": "Fonar", "koprik": "torch_on"},
+                "gapir": {"title": "Gapir", "koprik": "say", "arg": True},
+                "yoq": {"title": "Yo'q", "koprik": "nimadir"},
+            }}, f)
+        cls.cfg = pult.load_config(p)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.fake.stop()
+
+    def test_ok(self):
+        self.assertEqual(pult.execute(self.cfg, "fonar", "zararli"), "OK\nkod=0\nFonar yoqildi")
+        self.assertEqual(self.fake.seen[-1], {"k": "5829", "a": "torch_on", "v": ""})
+
+    def test_arg(self):
+        self.assertEqual(pult.execute(self.cfg, "gapir", "Salom o'rtoq + 2"), "OK\nkod=0\nSalom o'rtoq + 2")
+
+    def test_arg_rejected(self):
+        self.assertTrue(pult.execute(self.cfg, "gapir", "a;b").startswith("ERR"))
+
+    def test_err_passthrough(self):
+        self.assertEqual(pult.execute(self.cfg, "yoq", ""), "ERR noma'lum amal")
+
+    def test_unreachable(self):
+        cfg = dict(self.cfg)
+        cfg["koprik_url"] = "http://127.0.0.1:1"
+        self.assertTrue(pult.execute(cfg, "fonar", "").startswith("ERR PultKoprik javob bermadi"))
+
+    def test_bad_action_name(self):
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, "c.json")
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump({"pin": "5829", "commands": {"x": {"koprik": "a b"}}}, f)
+        with self.assertRaises(pult.ConfigError):
+            pult.load_config(p)
+
+
 class ConfigTest(unittest.TestCase):
     def _load(self, data):
         d = tempfile.mkdtemp()

@@ -5,59 +5,79 @@
   "web_ui": true,
   "max_output": 3000,
   "commands": {
-    "holat": {
-      "title": "Telefon holati",
+    "info": {
+      "title": "Telefon haqida",
+      "koprik": "info"
+    },
+    "batareya": {
+      "title": "Batareya",
+      "koprik": "battery"
+    },
+    "fonar_on": {
+      "title": "Fonar yoq",
+      "koprik": "torch_on"
+    },
+    "fonar_off": {
+      "title": "Fonar o'chir",
+      "koprik": "torch_off"
+    },
+    "topish": {
+      "title": "Telefonni topish (jiring)",
+      "koprik": "ring"
+    },
+    "topish_stop": {
+      "title": "Jiringni to'xtat",
+      "koprik": "ring_stop"
+    },
+    "tebran": {
+      "title": "Tebranish",
+      "koprik": "vibrate"
+    },
+    "ovoz_up": {
+      "title": "Ovoz +",
+      "koprik": "volume_up"
+    },
+    "ovoz_down": {
+      "title": "Ovoz -",
+      "koprik": "volume_down"
+    },
+    "ovoz_foiz": {
+      "title": "Ovoz darajasi (0-100)",
+      "koprik": "volume_set",
+      "arg": true
+    },
+    "ovoz_jim": {
+      "title": "Ovozsiz / qaytarish",
+      "koprik": "mute"
+    },
+    "musiqa": {
+      "title": "Musiqa: pauza / davom",
+      "koprik": "media_play_pause"
+    },
+    "keyingi": {
+      "title": "Musiqa: keyingi",
+      "koprik": "media_next"
+    },
+    "oldingi": {
+      "title": "Musiqa: oldingi",
+      "koprik": "media_prev"
+    },
+    "xabar": {
+      "title": "Bildirishnoma yuborish",
+      "koprik": "notify",
+      "arg": true
+    },
+    "gapir": {
+      "title": "Ovoz bilan o'qish",
+      "koprik": "say",
+      "arg": true
+    },
+    "termux": {
+      "title": "Termux holati",
       "run": [
         "sh",
         "-c",
         "uptime; df -h /data | tail -1"
-      ]
-    },
-    "batareya": {
-      "title": "Batareya",
-      "run": [
-        "termux-battery-status"
-      ]
-    },
-    "fonar_on": {
-      "title": "Fonar yoq",
-      "run": [
-        "termux-torch",
-        "on"
-      ]
-    },
-    "fonar_off": {
-      "title": "Fonar o'chir",
-      "run": [
-        "termux-torch",
-        "off"
-      ]
-    },
-    "tebran": {
-      "title": "Tebranish",
-      "run": [
-        "termux-vibrate",
-        "-d",
-        "800"
-      ]
-    },
-    "xabar": {
-      "title": "Bildirishnoma",
-      "arg": true,
-      "run": [
-        "termux-notification",
-        "-t",
-        "NokiaPult",
-        "-c",
-        "{arg}"
-      ]
-    },
-    "gapir": {
-      "title": "Ovoz bilan o'qish",
-      "arg": true,
-      "run": [
-        "termux-tts-speak",
-        "{arg}"
       ]
     },
     "skript": {
@@ -68,5 +88,6 @@
       ],
       "cwd": "skriptlar"
     }
-  }
+  },
+  "koprik_url": "http://127.0.0.1:8081"
 }

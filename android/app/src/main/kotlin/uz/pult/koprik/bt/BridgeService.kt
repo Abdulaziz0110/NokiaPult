@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import uz.pult.engine.BtProtocol
 import uz.pult.koprik.PultApp
 import uz.pult.koprik.R
+import uz.pult.koprik.phone.LocalApiServer
+import uz.pult.koprik.phone.PhoneActions
 import uz.pult.koprik.ui.MainActivity
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -45,6 +47,8 @@ class BridgeService : Service() {
     private var running = false
     private var acceptThread: Thread? = null
     private val workers: ExecutorService = Executors.newCachedThreadPool()
+    private var actions: PhoneActions? = null
+    private var api: LocalApiServer? = null
 
     private val container get() = (application as PultApp).container
 
@@ -59,6 +63,8 @@ class BridgeService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        state.value = true
+        startLocalApi()
         if (!running) {
             startServer()
         }
@@ -102,6 +108,33 @@ class BridgeService : Service() {
         }
     }
 
+    /** Telefon amallari uchun lokal API (pult.py -> 127.0.0.1:8081). Bluetooth dan mustaqil ishlaydi. */
+    private fun startLocalApi() {
+        if (api != null) return
+        val a = PhoneActions(this)
+        val server = LocalApiServer(
+            actions = a,
+            pin = { container.settings.load().pin },
+            workers = workers,
+            texts = LocalApiServer.Texts(
+                badRequest = getString(R.string.api_err_bad_request),
+                badPin = getString(R.string.api_err_pin),
+                badAction = getString(R.string.api_err_action),
+                needsValue = getString(R.string.api_err_value),
+                started = { port -> getString(R.string.log_api_started, port) },
+                error = { msg -> getString(R.string.log_api_error, msg) },
+                run = { id -> getString(R.string.log_api_run, id) },
+            ),
+            log = { log(it) },
+        )
+        if (server.start()) {
+            actions = a
+            api = server
+        } else {
+            a.shutdown()
+        }
+    }
+
     private fun hasConnectPermission(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) ==
@@ -111,18 +144,15 @@ class BridgeService : Service() {
     private fun startServer() {
         if (!hasConnectPermission()) {
             log(getString(R.string.log_bt_no_permission))
-            stopSelf()
             return
         }
         val adapter = getSystemService(BluetoothManager::class.java)?.adapter
         if (adapter == null) {
             log(getString(R.string.log_bt_no_adapter))
-            stopSelf()
             return
         }
         if (!adapter.isEnabled) {
             log(getString(R.string.log_bt_disabled))
-            stopSelf()
             return
         }
         val ss = try {
@@ -131,16 +161,13 @@ class BridgeService : Service() {
             )
         } catch (e: IOException) {
             log(getString(R.string.log_bt_error, e.message ?: e.javaClass.simpleName))
-            stopSelf()
             return
         } catch (e: SecurityException) {
             log(getString(R.string.log_bt_no_permission))
-            stopSelf()
             return
         }
         serverSocket = ss
         running = true
-        state.value = true
         log(getString(R.string.log_bt_started))
         acceptThread = Thread({ acceptLoop(ss) }, "bt-accept").also { it.start() }
     }
@@ -155,7 +182,7 @@ class BridgeService : Service() {
             }
             workers.execute { serve(socket) }
         }
-        if (running) stopSelf()
+        running = false
     }
 
     @SuppressLint("MissingPermission")
@@ -216,6 +243,10 @@ class BridgeService : Service() {
             // yopilmoqda
         }
         serverSocket = null
+        api?.stop()
+        api = null
+        actions?.shutdown()
+        actions = null
         container.log.let { repo ->
             val msg = getString(R.string.log_bt_stopped)
             Thread { repo.add(msg) }.start()
