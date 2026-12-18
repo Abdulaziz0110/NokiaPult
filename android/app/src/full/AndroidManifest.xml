@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
@@ -15,6 +16,12 @@
                 <action android:name="android.provider.Telephony.SMS_RECEIVED" />
             </intent-filter>
         </receiver>
+
+        <!-- main dagi e'lon bilan birlashadi; lint full manifestda ham turini ko'rishi uchun -->
+        <service
+            android:name=".bt.BridgeService"
+            android:foregroundServiceType="connectedDevice"
+            tools:node="merge" />
 
         <service
             android:name=".control.ControlService"
