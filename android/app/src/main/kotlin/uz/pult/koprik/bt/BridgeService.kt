@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import uz.pult.engine.BtProtocol
 import uz.pult.koprik.PultApp
 import uz.pult.koprik.R
+import uz.pult.koprik.control.ControlActions
 import uz.pult.koprik.phone.LocalApiServer
 import uz.pult.koprik.phone.PhoneActions
 import uz.pult.koprik.ui.MainActivity
@@ -111,7 +112,7 @@ class BridgeService : Service() {
     /** Telefon amallari uchun lokal API (pult.py -> 127.0.0.1:8081). Bluetooth dan mustaqil ishlaydi. */
     private fun startLocalApi() {
         if (api != null) return
-        val a = PhoneActions(this)
+        val a = PhoneActions(this, ControlActions(this, container.settings))
         val server = LocalApiServer(
             actions = a,
             pin = { container.settings.load().pin },

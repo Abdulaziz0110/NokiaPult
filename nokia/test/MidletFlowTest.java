@@ -136,6 +136,36 @@ public class MidletFlowTest {
         waitFor("qo'lda buyruq natijasi", () -> "echo".equals(title(D.current)) && resultText().indexOf("Qo’lda 7") >= 0);
         ((Form) D.current).fire("Orqaga");
 
+        System.out.println("-- Ekran (Redmi) rejimi");
+        list.fire("Ekran (Redmi)");
+        waitFor("ekran ro'yxati", () -> D.current instanceof List && "Ekran: Test".equals(title(D.current))
+                && ((List) D.current).size() == 2);
+        final List scr = (List) D.current;
+        check("elementlar: " + scr.items, "Salom *".equals(scr.items.elementAt(0)) && "Dunyo".equals(scr.items.elementAt(1)));
+        scr.select(1);
+        waitFor("2-element bosildi -> yangi ekran", () -> D.current == scr && "Ekran: Keyingi".equals(scr.getTitle())
+                && scr.size() == 1 && "Yangi element (arg=2)".equals(scr.items.elementAt(0)));
+        scr.fire("Surish pastga");
+        waitFor("surish pastga", () -> "Ekran: Surish".equals(scr.getTitle()) && "Surildi past".equals(scr.items.elementAt(0)));
+        scr.fire("Matn yozish");
+        waitFor("yozish oynasi", () -> D.current instanceof TextBox && "Matn yozish".equals(title(D.current)));
+        TextBox tbx = (TextBox) D.current;
+        tbx.setString("a;b");
+        D.lastAlert = null;
+        tbx.fire("Yuborish");
+        waitFor("yozishda taqiqlangan belgi", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Faqat lotin"));
+        tbx.setString("Salom 1");
+        tbx.fire("Yuborish");
+        waitFor("yozildi", () -> D.current == scr && "Yozildi Salom 1".equals(scr.items.elementAt(0)));
+        scr.fire("Orqaga (telefon)");
+        waitFor("orqaga -> 3 element", () -> "Ekran: Bosh".equals(scr.getTitle()) && scr.size() == 3);
+        D.lastAlert = null;
+        scr.fire("Bosh ekran");
+        waitFor("elementsiz ekran -> ma'lumot", () -> D.lastAlert != null && D.lastAlert.text.indexOf("Ekran: Launcher") >= 0
+                && D.current == scr && scr.size() == 0);
+        scr.fire("Pult");
+        waitFor("Pult -> asosiy ro'yxat", () -> D.current == list);
+
         System.out.println("-- Bluetooth rejimi");
         BtBridgeSim sim = new BtBridgeSim("http://127.0.0.1:" + port);
         Connector.btPort = sim.port();
@@ -198,6 +228,9 @@ public class MidletFlowTest {
         String sms2 = (String) Connector.smsSent.elementAt(1);
         check("arg oxirida: " + sms2, sms2.startsWith("sms://+998901234567|NP1 2 echo ") && sms2.endsWith(" Salom o'rtoq"));
         ((Form) D.current).fire("Orqaga");
+        D.lastAlert = null;
+        list.fire("Ekran (Redmi)");
+        waitFor("SMS da ekran rejimi yo'q", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Ekran rejimi faqat"));
         D.lastAlert = null;
         list.fire("Yangilash");
         waitFor("SMS da ro'yxat yangilanmaydi -> tushuntirish", () -> D.lastAlert != null

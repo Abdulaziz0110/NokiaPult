@@ -38,6 +38,8 @@ class MainViewModel(private val c: AppContainer) : ViewModel() {
 
     fun setSms(on: Boolean) = c.settings.setSmsEnabled(on)
 
+    fun saveTaxi(text: String) = c.settings.saveTaxiPlaces(text)
+
     fun resetCounter() = c.settings.resetCounter()
 
     fun clearLog() {

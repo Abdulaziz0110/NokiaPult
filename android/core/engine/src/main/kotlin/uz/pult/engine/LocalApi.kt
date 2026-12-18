@@ -20,7 +20,29 @@ enum class PhoneAction(val id: String, val needsValue: Boolean = false) {
     MEDIA_NEXT("media_next"),
     MEDIA_PREV("media_prev"),
     NOTIFY("notify", needsValue = true),
-    SAY("say", needsValue = true);
+    SAY("say", needsValue = true),
+
+    // Ekran boshqaruvi (Accessibility, faqat Full versiya)
+    SCREEN("screen"),
+    TAP("tap", needsValue = true),
+    TAP_XY("tap_xy", needsValue = true),
+    SWIPE("swipe", needsValue = true),
+    TYPE("type", needsValue = true),
+    BACK("back"),
+    HOME("home"),
+    RECENTS("recents"),
+    NOTIFICATIONS("notifications"),
+    QUICK_SETTINGS("quick_settings"),
+    LOCK("lock"),
+    SCREENSHOT("screenshot"),
+    WAKE("wake"),
+    OPEN_APP("open_app", needsValue = true),
+    APPS("apps"),
+
+    // Yandex Go taksi
+    TAXI("taxi", needsValue = true),
+    TAXI_CONFIRM("taxi_confirm"),
+    TAXI_STATUS("taxi_status");
 
     companion object {
         fun byId(id: String): PhoneAction? = entries.firstOrNull { it.id == id }

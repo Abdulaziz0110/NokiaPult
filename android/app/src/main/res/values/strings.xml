@@ -80,4 +80,56 @@
     <string name="act_notified">Bildirishnoma yuborildi</string>
     <string name="act_err_tts">ovozli o\'qish (TTS) ishlamadi</string>
     <string name="act_said">O\'qildi</string>
+    <string name="ctl_err_disabled">Ekran boshqaruvi yoqilmagan. PultKoprik (Full) ni oching &gt; Maxsus imkoniyatlarni ochish &gt; PultKoprik ni yoqing</string>
+    <string name="ctl_back">Orqaga bosildi</string>
+    <string name="ctl_home">Bosh ekran</string>
+    <string name="ctl_recents">Oxirgi ilovalar</string>
+    <string name="ctl_notifications">Bildirishnomalar ochildi</string>
+    <string name="ctl_quick_settings">Tezkor sozlamalar ochildi</string>
+    <string name="ctl_locked">Ekran qulflandi</string>
+    <string name="ctl_screenshot">Skrinshot olindi (Galereyada)</string>
+    <string name="ctl_err_old_android">bu Android versiyasida ishlamaydi</string>
+    <string name="ctl_header">Ekran: %1$s</string>
+    <string name="ctl_empty">(ekranda matn topilmadi - telefon qulflanganmi?)</string>
+    <string name="ctl_err_tap_arg">raqam yoki matn yozing (masalan: 3)</string>
+    <string name="ctl_err_index">%1$d-raqam yo\'q (ro\'yxatda %2$d ta). Avval ekranni yangilang</string>
+    <string name="ctl_err_text_not_found">ekranda topilmadi: %1$s</string>
+    <string name="ctl_err_tap_failed">bosib bo\'lmadi</string>
+    <string name="ctl_tapped">Bosildi: %1$s</string>
+    <string name="ctl_err_xy_arg">koordinata: x y (masalan: 540 1200)</string>
+    <string name="ctl_tapped_xy">Bosildi: %1$d, %2$d</string>
+    <string name="ctl_err_swipe_arg">yo\'nalish: yuqori, past, chap, ong</string>
+    <string name="ctl_err_gesture">harakat bajarilmadi (ekran yoqiqmi?)</string>
+    <string name="ctl_dir_up">yuqoriga</string>
+    <string name="ctl_dir_down">pastga</string>
+    <string name="ctl_dir_left">chapga</string>
+    <string name="ctl_dir_right">o\'ngga</string>
+    <string name="ctl_swiped">Surildi: %1$s</string>
+    <string name="ctl_err_no_field">yozish uchun maydon topilmadi - avval maydonni bosing</string>
+    <string name="ctl_typed">Yozildi</string>
+    <string name="ctl_already_awake">Ekran yoniq</string>
+    <string name="ctl_woke">Ekran yoqildi</string>
+    <string name="ctl_apps_header">Ilovalar (%1$d ta):</string>
+    <string name="ctl_err_app_not_found">ilova topilmadi: %1$s</string>
+    <string name="ctl_err_launch">ochib bo\'lmadi: %1$s</string>
+    <string name="ctl_opened">Ochildi: %1$s</string>
+    <string name="taxi_err_no_places">Taksi manzillari kiritilmagan. PultKoprik &gt; Taksi manzillari ga yozing, masalan: uy=40.3864,71.7864</string>
+    <string name="taxi_err_unknown_place">manzil topilmadi: %1$s. Mavjud: %2$s</string>
+    <string name="taxi_err_not_installed">Yandex Go o\'rnatilmagan yoki ochilmadi</string>
+    <string name="taxi_opened">Yandex Go ochildi: %1$s (%2$s)</string>
+    <string name="taxi_confirm_hint">Buyurtma berish uchun: Taksi tasdiqlash (5 daqiqa ichida)</string>
+    <string name="taxi_no_button">Buyurtma tugmasi topilmadi. Ekranni tekshiring:</string>
+    <string name="taxi_err_not_pending">Avval Taksi chaqirish buyrug\'ini yuboring (tasdiqlash 5 daqiqa amal qiladi)</string>
+    <string name="taxi_err_not_on_screen">Yandex Go ekranda emas - qaytadan Taksi chaqirish ni yuboring</string>
+    <string name="taxi_err_button_gone">Buyurtma tugmasi topilmadi.</string>
+    <string name="taxi_ordered">Buyurtma tugmasi bosildi: %1$s</string>
+    <string name="card_control_title">Ekran boshqaruvi (Nokia dan)</string>
+    <string name="control_on">Yoqilgan - Nokia Redmi ekranini boshqara oladi</string>
+    <string name="control_off">O\'chiq - pastdagi tugma orqali yoqing</string>
+    <string name="control_hint">Maxsus imkoniyatlar &gt; O\'rnatilgan ilovalar &gt; PultKoprik &gt; yoqing. Agar Cheklangan sozlama deb chiqsa: Ilova haqida &gt; yuqori o\'ngdagi uch nuqta &gt; Cheklangan sozlamalarga ruxsat berish, keyin qayta urining.</string>
+    <string name="btn_open_accessibility">Maxsus imkoniyatlarni ochish</string>
+    <string name="btn_open_app_info">Ilova haqida (cheklangan sozlamalar)</string>
+    <string name="card_taxi_title">Taksi manzillari (Yandex Go)</string>
+    <string name="field_taxi">Har qatorda: nom=kenglik,uzunlik</string>
+    <string name="field_taxi_hint">Masalan: uy=40.3864,71.7864. Koordinatani Yandex Kartada joyni bosib turib nusxalang. Nokia dan: Taksi chaqirish &gt; uy</string>
 </resources>

@@ -1,0 +1,261 @@
+package uz.pult.koprik.control
+
+import android.accessibilityservice.AccessibilityService
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import uz.pult.engine.LocalApi
+import uz.pult.engine.PhoneAction
+import uz.pult.engine.ScreenModel
+import uz.pult.engine.SwipeDir
+import uz.pult.engine.TapTarget
+import uz.pult.engine.Taxi
+import uz.pult.koprik.R
+import uz.pult.koprik.data.SettingsStore
+
+/** Ekran boshqaruvi va Yandex Go taksi amallari. Fon oqimida chaqiriladi. */
+class ControlActions(context: Context, private val settings: SettingsStore) {
+
+    private val ctx = context.applicationContext
+    private val pm: PackageManager = ctx.packageManager
+
+    fun run(action: PhoneAction, value: String): String {
+        if (action == PhoneAction.WAKE) return wake()
+        if (action == PhoneAction.APPS) return apps()
+        val c = ControlBridge.control ?: return LocalApi.err(ctx.getString(R.string.ctl_err_disabled))
+        return when (action) {
+            PhoneAction.SCREEN -> LocalApi.ok(screenText(c))
+            PhoneAction.TAP -> tap(c, value)
+            PhoneAction.TAP_XY -> tapXY(c, value)
+            PhoneAction.SWIPE -> swipe(c, value)
+            PhoneAction.TYPE -> type(c, value)
+            PhoneAction.BACK -> global(c, AccessibilityService.GLOBAL_ACTION_BACK, R.string.ctl_back)
+            PhoneAction.HOME -> global(c, AccessibilityService.GLOBAL_ACTION_HOME, R.string.ctl_home)
+            PhoneAction.RECENTS -> global(c, AccessibilityService.GLOBAL_ACTION_RECENTS, R.string.ctl_recents)
+            PhoneAction.NOTIFICATIONS ->
+                global(c, AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS, R.string.ctl_notifications)
+            PhoneAction.QUICK_SETTINGS ->
+                global(c, AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS, R.string.ctl_quick_settings)
+            PhoneAction.LOCK -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                global(c, AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN, R.string.ctl_locked, withScreen = false)
+            } else {
+                LocalApi.err(ctx.getString(R.string.ctl_err_old_android))
+            }
+            PhoneAction.SCREENSHOT -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                global(c, AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT, R.string.ctl_screenshot, withScreen = false)
+            } else {
+                LocalApi.err(ctx.getString(R.string.ctl_err_old_android))
+            }
+            PhoneAction.OPEN_APP -> openApp(c, value)
+            PhoneAction.TAXI -> taxi(c, value)
+            PhoneAction.TAXI_CONFIRM -> taxiConfirm(c)
+            PhoneAction.TAXI_STATUS -> taxiStatus(c)
+            else -> LocalApi.err(ctx.getString(R.string.api_err_action))
+        }
+    }
+
+    // ---------------- ekran ----------------
+
+    private fun appLabel(pkg: String?): String {
+        if (pkg.isNullOrEmpty()) return "?"
+        return try {
+            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+        } catch (e: PackageManager.NameNotFoundException) {
+            pkg
+        }
+    }
+
+    /** Joriy ekran ro'yxati (raqamlar keyingi "bosish" uchun eslab qolinadi). */
+    private fun screenText(c: ScreenControl): String {
+        val items = ScreenModel.select(c.snapshot())
+        ControlBridge.lastItems = items
+        val header = ctx.getString(R.string.ctl_header, appLabel(c.currentPackage()))
+        if (items.isEmpty()) return header + "\n" + ctx.getString(R.string.ctl_empty)
+        return ScreenModel.format(header, items)
+    }
+
+    /** Amaldan keyin ekran o'zgarishini kutib, yangi ro'yxatni qo'shib qaytaradi. */
+    private fun thenScreen(c: ScreenControl, done: String): String {
+        pause(900)
+        return LocalApi.ok(done + "\n" + screenText(c))
+    }
+
+    private fun tap(c: ScreenControl, value: String): String {
+        val target = ScreenModel.parseTap(value) ?: return LocalApi.err(ctx.getString(R.string.ctl_err_tap_arg))
+        val item = when (target) {
+            is TapTarget.Index -> {
+                val items = ControlBridge.lastItems
+                if (target.number > items.size) {
+                    return LocalApi.err(ctx.getString(R.string.ctl_err_index, target.number, items.size))
+                }
+                items[target.number - 1]
+            }
+            is TapTarget.Text -> {
+                val fresh = ScreenModel.select(c.snapshot())
+                val i = ScreenModel.findByText(fresh, target.text)
+                if (i < 0) return LocalApi.err(ctx.getString(R.string.ctl_err_text_not_found, target.text))
+                fresh[i]
+            }
+        }
+        if (!c.click(item)) return LocalApi.err(ctx.getString(R.string.ctl_err_tap_failed))
+        return thenScreen(c, ctx.getString(R.string.ctl_tapped, item.text))
+    }
+
+    private fun tapXY(c: ScreenControl, value: String): String {
+        val (x, y) = ScreenModel.parseXY(value) ?: return LocalApi.err(ctx.getString(R.string.ctl_err_xy_arg))
+        if (!c.tap(x, y)) return LocalApi.err(ctx.getString(R.string.ctl_err_tap_failed))
+        return thenScreen(c, ctx.getString(R.string.ctl_tapped_xy, x, y))
+    }
+
+    private fun swipe(c: ScreenControl, value: String): String {
+        val dir = ScreenModel.parseSwipe(value) ?: return LocalApi.err(ctx.getString(R.string.ctl_err_swipe_arg))
+        if (!c.swipe(dir)) return LocalApi.err(ctx.getString(R.string.ctl_err_gesture))
+        val label = ctx.getString(
+            when (dir) {
+                SwipeDir.UP -> R.string.ctl_dir_up
+                SwipeDir.DOWN -> R.string.ctl_dir_down
+                SwipeDir.LEFT -> R.string.ctl_dir_left
+                SwipeDir.RIGHT -> R.string.ctl_dir_right
+            }
+        )
+        return thenScreen(c, ctx.getString(R.string.ctl_swiped, label))
+    }
+
+    private fun type(c: ScreenControl, value: String): String {
+        if (!c.typeText(value)) return LocalApi.err(ctx.getString(R.string.ctl_err_no_field))
+        return thenScreen(c, ctx.getString(R.string.ctl_typed))
+    }
+
+    private fun global(c: ScreenControl, action: Int, label: Int, withScreen: Boolean = true): String {
+        if (!c.global(action)) return LocalApi.err(ctx.getString(R.string.ctl_err_gesture))
+        return if (withScreen) thenScreen(c, ctx.getString(label)) else LocalApi.ok(ctx.getString(label))
+    }
+
+    @Suppress("DEPRECATION")
+    private fun wake(): String {
+        val power = ctx.getSystemService(PowerManager::class.java)
+        if (power.isInteractive) return LocalApi.ok(ctx.getString(R.string.ctl_already_awake))
+        val lock = power.newWakeLock(
+            PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "nokiapult:wake"
+        )
+        lock.acquire(5_000L)
+        return LocalApi.ok(ctx.getString(R.string.ctl_woke))
+    }
+
+    // ---------------- ilovalar ----------------
+
+    private data class App(val label: String, val pkg: String)
+
+    private fun launcherApps(): List<App> {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return pm.queryIntentActivities(intent, 0)
+            .map { App(it.loadLabel(pm).toString(), it.activityInfo.packageName) }
+            .distinctBy { it.pkg }
+            .sortedBy { it.label.lowercase() }
+    }
+
+    private fun apps(): String {
+        val list = launcherApps()
+        val text = list.take(MAX_APPS).joinToString("\n") { it.label }
+        return LocalApi.ok(ctx.getString(R.string.ctl_apps_header, list.size) + "\n" + text)
+    }
+
+    private fun launchPackage(c: ScreenControl, pkg: String): Boolean {
+        val intent = pm.getLaunchIntentForPackage(pkg) ?: return false
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return c.launch(intent)
+    }
+
+    private fun openApp(c: ScreenControl, name: String): String {
+        val q = name.trim().lowercase()
+        val list = launcherApps()
+        val app = list.firstOrNull { it.label.lowercase() == q }
+            ?: list.firstOrNull { it.label.lowercase().contains(q) }
+            ?: return LocalApi.err(ctx.getString(R.string.ctl_err_app_not_found, name))
+        if (!launchPackage(c, app.pkg)) return LocalApi.err(ctx.getString(R.string.ctl_err_launch, app.label))
+        pause(1500)
+        return LocalApi.ok(ctx.getString(R.string.ctl_opened, app.label) + "\n" + screenText(c))
+    }
+
+    // ---------------- taksi ----------------
+
+    private fun taxi(c: ScreenControl, value: String): String {
+        val places = Taxi.parsePlaces(settings.load().taxiPlaces)
+        if (places.isEmpty()) return LocalApi.err(ctx.getString(R.string.taxi_err_no_places))
+        val req = Taxi.parseRequest(value, places)
+            ?: return LocalApi.err(
+                ctx.getString(R.string.taxi_err_unknown_place, value, places.joinToString(", ") { it.name })
+            )
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(Taxi.link(req)))
+            .setPackage(Taxi.PACKAGE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val launched = try {
+            c.launch(intent)
+        } catch (e: ActivityNotFoundException) {
+            false
+        }
+        if (!launched) return LocalApi.err(ctx.getString(R.string.taxi_err_not_installed))
+        ControlBridge.taxiPendingAt = System.currentTimeMillis()
+        // Yandex Go yuklanib, buyurtma tugmasi chiqquncha kutamiz (20 s gacha)
+        var items = ScreenModel.select(c.snapshot())
+        var waited = 0
+        while (waited < TAXI_WAIT_MS &&
+            !(c.currentPackage() == Taxi.PACKAGE && Taxi.findOrderButton(items) >= 0)
+        ) {
+            pause(1000)
+            waited += 1000
+            items = ScreenModel.select(c.snapshot())
+        }
+        ControlBridge.lastItems = items
+        val head = ctx.getString(R.string.taxi_opened, req.place.name, req.tariff)
+        return if (Taxi.findOrderButton(items) >= 0) {
+            val sum = Taxi.summary(items).joinToString("\n")
+            LocalApi.ok(head + (if (sum.isEmpty()) "" else "\n$sum") + "\n" + ctx.getString(R.string.taxi_confirm_hint))
+        } else {
+            LocalApi.ok(head + "\n" + ctx.getString(R.string.taxi_no_button) + "\n" + screenText(c))
+        }
+    }
+
+    private fun taxiConfirm(c: ScreenControl): String {
+        val pending = ControlBridge.taxiPendingAt
+        if (pending == 0L || System.currentTimeMillis() - pending > CONFIRM_WINDOW_MS) {
+            return LocalApi.err(ctx.getString(R.string.taxi_err_not_pending))
+        }
+        if (c.currentPackage() != Taxi.PACKAGE) return LocalApi.err(ctx.getString(R.string.taxi_err_not_on_screen))
+        val items = ScreenModel.select(c.snapshot())
+        val i = Taxi.findOrderButton(items)
+        if (i < 0) {
+            return LocalApi.err(ctx.getString(R.string.taxi_err_button_gone) + "\n" + screenText(c))
+        }
+        if (!c.click(items[i])) return LocalApi.err(ctx.getString(R.string.ctl_err_tap_failed))
+        ControlBridge.taxiPendingAt = 0L
+        pause(3000)
+        return LocalApi.ok(ctx.getString(R.string.taxi_ordered, items[i].text) + "\n" + screenText(c))
+    }
+
+    private fun taxiStatus(c: ScreenControl): String {
+        if (c.currentPackage() != Taxi.PACKAGE) {
+            if (!launchPackage(c, Taxi.PACKAGE)) return LocalApi.err(ctx.getString(R.string.taxi_err_not_installed))
+            pause(3000)
+        }
+        return LocalApi.ok(screenText(c))
+    }
+
+    private fun pause(ms: Long) {
+        try {
+            Thread.sleep(ms)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+    }
+
+    companion object {
+        private const val MAX_APPS = 80
+        private const val TAXI_WAIT_MS = 20_000
+        private const val CONFIRM_WINDOW_MS = 5 * 60_000L
+    }
+}

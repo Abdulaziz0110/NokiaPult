@@ -37,6 +37,7 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
     private static final int TASK_RUN = 3;
     private static final int TASK_DEVICES = 4;
     private static final int TASK_INQUIRY = 5;
+    private static final int TASK_SCREEN = 6;
 
     private static final String[] MODE_NAMES = {"Internet", "Bluetooth", "SMS"};
     private static final String[] MODE_TAGS = {"NET", "BT", "SMS"};
@@ -57,6 +58,15 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
     private final Command cmdCancel = new Command("Bekor", Command.CANCEL, 5);
     private final Command cmdSearch = new Command("Qidirish", Command.SCREEN, 2);
     private final Command cmdChoose = new Command("Tanlash", Command.ITEM, 1);
+    private final Command cmdScreen = new Command("Ekran (Redmi)", Command.SCREEN, 1);
+    private final Command cmdTap = new Command("Bosish", Command.ITEM, 1);
+    private final Command cmdScrRefresh = new Command("Yangilash", Command.SCREEN, 2);
+    private final Command cmdScrBack = new Command("Orqaga (telefon)", Command.SCREEN, 3);
+    private final Command cmdScrHome = new Command("Bosh ekran", Command.SCREEN, 4);
+    private final Command cmdScrUp = new Command("Surish yuqoriga", Command.SCREEN, 5);
+    private final Command cmdScrDown = new Command("Surish pastga", Command.SCREEN, 6);
+    private final Command cmdScrType = new Command("Matn yozish", Command.SCREEN, 7);
+    private final Command cmdPult = new Command("Pult", Command.BACK, 9);
 
     private List mainList;
     private Form settingsForm;
@@ -72,6 +82,9 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
     private Form resultForm;
     private StringItem resultText;
     private List btList;
+    private List screenList;
+    private TextBox typeBox;
+    private boolean screenShown;
 
     private int mode = MODE_NET;
     private String baseUrl;
@@ -143,6 +156,7 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
         mainList.addCommand(cmdRefresh);
         mainList.addCommand(cmdSettings);
         mainList.addCommand(cmdManual);
+        mainList.addCommand(cmdScreen);
         mainList.addCommand(cmdExit);
         mainList.setCommandListener(this);
 
@@ -191,6 +205,22 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
         resultForm.addCommand(cmdBack);
         resultForm.addCommand(cmdAgain);
         resultForm.setCommandListener(this);
+
+        screenList = new List("Redmi ekrani", List.IMPLICIT);
+        screenList.setSelectCommand(cmdTap);
+        screenList.addCommand(cmdScrRefresh);
+        screenList.addCommand(cmdScrBack);
+        screenList.addCommand(cmdScrHome);
+        screenList.addCommand(cmdScrUp);
+        screenList.addCommand(cmdScrDown);
+        screenList.addCommand(cmdScrType);
+        screenList.addCommand(cmdPult);
+        screenList.setCommandListener(this);
+
+        typeBox = new TextBox("Matn yozish", "", 100, TextField.ANY);
+        typeBox.addCommand(cmdSend);
+        typeBox.addCommand(cmdBack);
+        typeBox.setCommandListener(this);
 
         btList = new List("Bluetooth qurilmalar", List.IMPLICIT);
         btList.setSelectCommand(cmdChoose);
@@ -274,6 +304,19 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
             } else {
                 display.setCurrent(mainList);
             }
+        } else if (d == screenList) {
+            onScreenCommand(c);
+        } else if (d == typeBox) {
+            if (c == cmdSend) {
+                String t = typeBox.getString().trim();
+                if (!PultCore.isArgValid(t) || t.length() == 0) {
+                    showError("Faqat lotin harf, raqam, bo'sh joy va . , : + ' - _ mumkin", typeBox);
+                    return;
+                }
+                screenTask("yozish", t);
+            } else {
+                display.setCurrent(screenList);
+            }
         } else if (d == btList) {
             if (c == cmdChoose || c == List.SELECT_COMMAND) {
                 int i = btList.getSelectedIndex();
@@ -310,6 +353,69 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
             showSettings();
         } else if (c == cmdManual) {
             display.setCurrent(manualBox);
+        } else if (c == cmdScreen) {
+            if (mode == MODE_SMS) {
+                showError("Ekran rejimi faqat Internet yoki Bluetooth orqali ishlaydi", mainList);
+            } else {
+                screenShown = false;
+                screenTask("ekran", "");
+            }
+        }
+    }
+
+    private void onScreenCommand(Command c) {
+        if (c == cmdTap || c == List.SELECT_COMMAND) {
+            int i = screenList.getSelectedIndex();
+            if (i >= 0) {
+                screenTask("bos", String.valueOf(i + 1));
+            }
+        } else if (c == cmdScrRefresh) {
+            screenTask("ekran", "");
+        } else if (c == cmdScrBack) {
+            screenTask("orqaga", "");
+        } else if (c == cmdScrHome) {
+            screenTask("uy", "");
+        } else if (c == cmdScrUp) {
+            screenTask("surish", "yuqori");
+        } else if (c == cmdScrDown) {
+            screenTask("surish", "past");
+        } else if (c == cmdScrType) {
+            typeBox.setString("");
+            display.setCurrent(typeBox);
+        } else if (c == cmdPult) {
+            display.setCurrent(mainList);
+        }
+    }
+
+    private void screenTask(String id, String arg) {
+        startTask(TASK_SCREEN, new String[] {id, id, arg.length() > 0 ? "1" : "0"}, arg);
+    }
+
+    private void showScreen(String body) {
+        String payload = PultCore.okPayload(body);
+        Vector items = PultCore.screenItems(payload);
+        Vector info = PultCore.screenInfo(payload);
+        screenList.deleteAll();
+        for (int i = 0; i < items.size(); i++) {
+            screenList.append((String) items.elementAt(i), null);
+        }
+        String title = info.size() > 0 ? (String) info.elementAt(info.size() - 1) : "Redmi ekrani";
+        if (title.length() > 28) {
+            title = title.substring(0, 28);
+        }
+        screenList.setTitle(title);
+        screenShown = true;
+        if (items.size() == 0) {
+            StringBuffer sb = new StringBuffer();
+            for (int i = 0; i < info.size(); i++) {
+                if (i > 0) {
+                    sb.append('\n');
+                }
+                sb.append((String) info.elementAt(i));
+            }
+            showInfo(sb.length() == 0 ? "Ekranda matn yo'q" : sb.toString(), screenList);
+        } else {
+            display.setCurrent(screenList);
         }
     }
 
@@ -417,7 +523,10 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
     private void startTask(final int kind, final String[] cmd, final String arg) {
         requestSeq++;
         final int seq = requestSeq;
-        if (kind == TASK_RUN) {
+        if (kind == TASK_SCREEN) {
+            waitText.setText(new StringBuffer("Redmi: ").append(cmd[0]).append(arg.length() > 0 ? " " : "")
+                    .append(arg).append("...").toString());
+        } else if (kind == TASK_RUN) {
             pendingArg = arg;
             waitText.setText(new StringBuffer(cmd[1]).append("\nyuborilmoqda (").append(MODE_NAMES[mode])
                     .append(")...").toString());
@@ -528,7 +637,8 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
 
     private void onTaskDone(int kind, String[] cmd, String arg, String body, String err) {
         Displayable back = (kind == TASK_PING || kind == TASK_DEVICES) ? (Displayable) settingsForm
-                : (kind == TASK_INQUIRY ? (Displayable) btList : (Displayable) mainList);
+                : (kind == TASK_INQUIRY ? (Displayable) btList
+                : (kind == TASK_SCREEN && screenShown ? (Displayable) screenList : (Displayable) mainList));
         if (err != null) {
             showError(err, back);
             return;
@@ -549,6 +659,14 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
         if (body != null && body.trim().startsWith("<")) {
             showError("Server o'rniga HTML sahifa keldi. Manzil to'g'rimi? (ngrok ogohlantirish sahifasi bo'lishi mumkin)",
                     back);
+            return;
+        }
+        if (kind == TASK_SCREEN) {
+            if (PultCore.isOk(body)) {
+                showScreen(body);
+            } else {
+                showError(PultCore.errorText(body), back);
+            }
             return;
         }
         if (kind == TASK_PING) {

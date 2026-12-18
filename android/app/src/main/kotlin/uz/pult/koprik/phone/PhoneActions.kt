@@ -32,6 +32,7 @@ import androidx.core.content.ContextCompat
 import uz.pult.engine.LocalApi
 import uz.pult.engine.PhoneAction
 import uz.pult.koprik.R
+import uz.pult.koprik.control.ControlActions
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -39,7 +40,7 @@ import java.util.concurrent.TimeUnit
  * Telefon amallari (Termux:API siz). Natija: LocalApi.ok(...) yoki LocalApi.err(...).
  * Fon oqimidan chaqiriladi.
  */
-class PhoneActions(context: Context) {
+class PhoneActions(context: Context, private val control: ControlActions) {
 
     private val ctx = context.applicationContext
     private val audio = ctx.getSystemService(AudioManager::class.java)
@@ -69,6 +70,7 @@ class PhoneActions(context: Context) {
             PhoneAction.MEDIA_PREV -> media(KeyEvent.KEYCODE_MEDIA_PREVIOUS, R.string.act_media_prev)
             PhoneAction.NOTIFY -> notify(value)
             PhoneAction.SAY -> say(value)
+            else -> control.run(action, value)
         }
     } catch (e: SecurityException) {
         LocalApi.err(ctx.getString(R.string.act_err_permission, e.message ?: e.javaClass.simpleName))

@@ -72,6 +72,88 @@
       "koprik": "say",
       "arg": true
     },
+    "ekran": {
+      "title": "Ekranni o'qish",
+      "koprik": "screen"
+    },
+    "bos": {
+      "title": "Bosish (raqam yoki matn)",
+      "koprik": "tap",
+      "arg": true
+    },
+    "bos_xy": {
+      "title": "Bosish (x y)",
+      "koprik": "tap_xy",
+      "arg": true
+    },
+    "surish": {
+      "title": "Surish (yuqori/past/chap/ong)",
+      "koprik": "swipe",
+      "arg": true
+    },
+    "yozish": {
+      "title": "Matn yozish",
+      "koprik": "type",
+      "arg": true
+    },
+    "orqaga": {
+      "title": "Orqaga tugmasi",
+      "koprik": "back"
+    },
+    "uy": {
+      "title": "Bosh ekran",
+      "koprik": "home"
+    },
+    "oxirgi": {
+      "title": "Oxirgi ilovalar",
+      "koprik": "recents"
+    },
+    "bildirishnomalar": {
+      "title": "Bildirishnomalarni ochish",
+      "koprik": "notifications"
+    },
+    "panel": {
+      "title": "Tezkor sozlamalar paneli",
+      "koprik": "quick_settings"
+    },
+    "qulflash": {
+      "title": "Ekranni qulflash",
+      "koprik": "lock"
+    },
+    "skrinshot": {
+      "title": "Skrinshot olish",
+      "koprik": "screenshot"
+    },
+    "ekran_yoq": {
+      "title": "Ekranni yoqish",
+      "koprik": "wake"
+    },
+    "ilova": {
+      "title": "Ilova ochish (nomi)",
+      "koprik": "open_app",
+      "arg": true,
+      "timeout": 20
+    },
+    "ilovalar": {
+      "title": "Ilovalar ro'yxati",
+      "koprik": "apps"
+    },
+    "taksi": {
+      "title": "Taksi chaqirish (manzil)",
+      "koprik": "taxi",
+      "arg": true,
+      "timeout": 45
+    },
+    "taksi_tasdiq": {
+      "title": "Taksi tasdiqlash (BUYURTMA!)",
+      "koprik": "taxi_confirm",
+      "timeout": 30
+    },
+    "taksi_holat": {
+      "title": "Taksi holati",
+      "koprik": "taxi_status",
+      "timeout": 20
+    },
     "termux": {
       "title": "Termux holati",
       "run": [

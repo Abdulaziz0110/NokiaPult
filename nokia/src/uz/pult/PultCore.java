@@ -262,6 +262,67 @@ public final class PultCore {
         return true;
     }
 
+    // ---------------- Ekran rejimi ----------------
+
+    /** "12. Matn *" -> true (ekran elementi qatori). */
+    public static boolean isScreenItem(String line) {
+        int dot = line.indexOf(". ");
+        if (dot <= 0 || dot > 3) {
+            return false;
+        }
+        for (int i = 0; i < dot; i++) {
+            char c = line.charAt(i);
+            if (c < '0' || c > '9') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static Vector lines(String payload) {
+        Vector out = new Vector();
+        int start = 0;
+        while (start <= payload.length()) {
+            int nl = payload.indexOf('\n', start);
+            String line = nl < 0 ? payload.substring(start) : payload.substring(start, nl);
+            if (line.endsWith("\r")) {
+                line = line.substring(0, line.length() - 1);
+            }
+            out.addElement(line);
+            if (nl < 0) {
+                break;
+            }
+            start = nl + 1;
+        }
+        return out;
+    }
+
+    /** Ekran javobidagi elementlar matni (raqamsiz), tartib bilan. */
+    public static Vector screenItems(String payload) {
+        Vector out = new Vector();
+        Vector ls = lines(payload);
+        for (int i = 0; i < ls.size(); i++) {
+            String line = (String) ls.elementAt(i);
+            if (isScreenItem(line)) {
+                out.addElement(line.substring(line.indexOf(". ") + 2));
+            }
+        }
+        return out;
+    }
+
+    /** Element bo'lmagan qatorlar (holat, sarlavha), "kod=" qatori tashlanadi. */
+    public static Vector screenInfo(String payload) {
+        Vector out = new Vector();
+        Vector ls = lines(payload);
+        for (int i = 0; i < ls.size(); i++) {
+            String line = ((String) ls.elementAt(i)).trim();
+            if (line.length() > 0 && !line.startsWith("kod=") && !isScreenItem(line)) {
+                out.addElement(line);
+            }
+        }
+        return out;
+    }
+
     // ---------------- javoblar ----------------
 
     /** Argument serverdagi ARG_RE bilan bir xil qoidaga mosmi. */

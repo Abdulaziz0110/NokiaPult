@@ -15,8 +15,8 @@ android {
         applicationId = "uz.pult.koprik"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.2.0"
     }
 
     signingConfigs {
@@ -32,17 +32,19 @@ android {
     }
 
     // bt   - faqat Bluetooth (SMS ruxsatisiz, Play Protect bloklamaydi)
-    // full - Bluetooth + SMS (RECEIVE_SMS/SEND_SMS)
+    // full - Bluetooth + SMS + ekran boshqaruvi (Accessibility) - Play Protect ni vaqtincha o'chirib o'rnatiladi
     flavorDimensions += "mode"
     productFlavors {
         create("bt") {
             dimension = "mode"
             buildConfigField("boolean", "SMS_ENABLED", "false")
+            buildConfigField("boolean", "CONTROL_ENABLED", "false")
         }
         create("full") {
             dimension = "mode"
-            versionNameSuffix = "-sms"
+            versionNameSuffix = "-full"
             buildConfigField("boolean", "SMS_ENABLED", "true")
+            buildConfigField("boolean", "CONTROL_ENABLED", "true")
         }
     }
 

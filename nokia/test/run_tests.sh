@@ -21,7 +21,13 @@ cat > "$OUT/test.json" <<EOF
  "salom": {"title": "Salom", "run": ["$PY", "-c", "print('salom dunyo')"]},
  "echo":  {"title": "Echo", "arg": true, "run": ["$PY", "-c", "import sys;print(sys.argv[1])", "{arg}"]},
  "kod3":  {"title": "Kod3", "run": ["$PY", "-c", "import sys;sys.exit(3)"]},
- "sekin": {"title": "Sekin", "timeout": 10, "run": ["$PY", "-c", "import time;time.sleep(1.5);print('kech')"]}
+ "sekin": {"title": "Sekin", "timeout": 10, "run": ["$PY", "-c", "import time;time.sleep(1.5);print('kech')"]},
+ "ekran": {"title": "Ekranni o'qish", "run": ["$PY", "$ROOT/test/fake_screen.py", "ekran"]},
+ "bos": {"title": "Bosish", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "bos", "{arg}"]},
+ "surish": {"title": "Surish", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "surish", "{arg}"]},
+ "yozish": {"title": "Yozish", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "yozish", "{arg}"]},
+ "orqaga": {"title": "Orqaga", "run": ["$PY", "$ROOT/test/fake_screen.py", "orqaga"]},
+ "uy": {"title": "Bosh ekran", "run": ["$PY", "$ROOT/test/fake_screen.py", "uy"]}
 }}
 EOF
 python3 ../server/pult.py "$OUT/test.json" > "$OUT/server.log" 2>&1 &

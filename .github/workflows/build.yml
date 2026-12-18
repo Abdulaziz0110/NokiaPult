@@ -189,7 +189,7 @@ jobs:
           cd android
           gradle :app:assembleBtRelease :app:assembleFullRelease --no-daemon --stacktrace 2>&1 | tee ../reports/android-build.txt
           cp app/build/outputs/apk/bt/release/app-bt-release.apk ../PultKoprik.apk
-          cp app/build/outputs/apk/full/release/app-full-release.apk ../PultKoprik-SMS.apk
+          cp app/build/outputs/apk/full/release/app-full-release.apk ../PultKoprik-Full.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -197,12 +197,12 @@ jobs:
           name: PultKoprik-apk
           path: |
             PultKoprik.apk
-            PultKoprik-SMS.apk
+            PultKoprik-Full.apk
 
       - name: Publish APK to Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" PultKoprik.apk PultKoprik-SMS.apk --clobber
+        run: gh release upload "$TAG" PultKoprik.apk PultKoprik-Full.apk --clobber
 
       - name: Unit tests + lint
         shell: bash

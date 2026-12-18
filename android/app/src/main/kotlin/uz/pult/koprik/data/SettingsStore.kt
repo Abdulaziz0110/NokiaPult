@@ -12,6 +12,7 @@ data class AppSettings(
     val allowedPhones: String = "",
     val smsEnabled: Boolean = false,
     val lastCounter: Long = 0L,
+    val taxiPlaces: String = "",
 ) {
     companion object {
         const val DEFAULT_URL = "http://127.0.0.1:8080"
@@ -30,6 +31,7 @@ class SettingsStore(context: Context) {
         allowedPhones = prefs.getString(K_PHONES, null) ?: "",
         smsEnabled = prefs.getBoolean(K_SMS, false),
         lastCounter = prefs.getLong(K_COUNTER, 0L),
+        taxiPlaces = prefs.getString(K_TAXI, null) ?: "",
     )
 
     fun load(): AppSettings = state.value
@@ -41,6 +43,12 @@ class SettingsStore(context: Context) {
             .putString(K_PIN, pin.trim())
             .putString(K_PHONES, allowedPhones.trim())
             .apply()
+        state.value = read()
+    }
+
+    @Synchronized
+    fun saveTaxiPlaces(text: String) {
+        prefs.edit().putString(K_TAXI, text.trim()).apply()
         state.value = read()
     }
 
@@ -73,6 +81,7 @@ class SettingsStore(context: Context) {
         private const val K_PHONES = "phones"
         private const val K_SMS = "sms"
         private const val K_COUNTER = "counter"
+        private const val K_TAXI = "taxi_places"
 
         fun normalizeUrl(raw: String): String {
             var s = raw.trim().trimEnd('/')

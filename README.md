@@ -106,6 +106,19 @@ Tayyor buyruqlar: holat, batareya, fonar yoq/o'chir, tebranish, bildirishnoma, o
 | `blok: ko'p noto'g'ri PIN` | 5 ta xato PIN → 10 daqiqa blok. Kuting yoki serverni qayta yoqing |
 | `Internetga ruxsat berilmadi` | 1-bo'limdagi ilova ruxsatlarini sozlang |
 
+## 6c. Redmi ekranini boshqarish va Yandex taksi (PultKoprik-Full)
+
+`PultKoprik-Full.apk` (Play Protect ni vaqtincha o'chirib o'rnatiladi) → PultKoprik → **Maxsus imkoniyatlarni ochish** → PultKoprik → yoqish.
+"Cheklangan sozlama" chiqsa: **Ilova haqida** → ⋮ → **Cheklangan sozlamalarga ruxsat berish**.
+
+- Nokia: Variantlar → **Ekran (Redmi)** — Redmi ekranidagi yozuvlar ro'yxati; tanlasangiz o'sha joy bosiladi.
+  Variantlar: Yangilash, Orqaga (telefon), Bosh ekran, Surish yuqoriga/pastga, Matn yozish (faqat lotin).
+- Buyruqlar ro'yxatida: Bosish (raqam), Bosish (x y), Surish, Ilova ochish, Ilovalar ro'yxati, Ekranni yoqish/qulflash, Skrinshot...
+- **Taksi:** PultKoprik → Taksi manzillari: `uy=40.3864,71.7864` (har qatorda bitta). Nokia: **Taksi chaqirish** → `uy`
+  (yoki `uy business`) → Yandex Go manzil bilan ochiladi va narx ko'rsatiladi → **Taksi tasdiqlash (BUYURTMA!)** — faqat shunda
+  "Заказать" bosiladi (5 daqiqa ichida). **Taksi holati** — Yandex Go ekranini o'qiydi.
+  Redmi ekrani yoniq va qulfsiz bo'lishi kerak (qulf ekranida bosish ishlamaydi).
+
 ## 6b. Telefon buyruqlari (fonar, ovoz, musiqa...) — Termux:API kerak emas
 
 Fonar, batareya, ovoz, musiqa, telefonni topish (jiring), tebranish, bildirishnoma va ovoz bilan o'qishni **PultKoprik** bajaradi

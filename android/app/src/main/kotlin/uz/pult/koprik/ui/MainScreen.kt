@@ -6,7 +6,9 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +56,7 @@ import kotlinx.coroutines.launch
 import uz.pult.koprik.BuildConfig
 import uz.pult.koprik.R
 import uz.pult.koprik.bt.BridgeService
+import uz.pult.koprik.control.ControlBridge
 import uz.pult.koprik.data.LogEntry
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -84,10 +87,12 @@ fun MainScreen(vm: MainViewModel) {
     val log by vm.log.collectAsStateWithLifecycle()
     val check by vm.checkState.collectAsStateWithLifecycle()
     val btOn by BridgeService.isRunning.collectAsStateWithLifecycle()
+    val control by ControlBridge.connected.collectAsStateWithLifecycle()
 
     var url by rememberSaveable { mutableStateOf(settings.serverUrl) }
     var pin by rememberSaveable { mutableStateOf(settings.pin) }
     var phones by rememberSaveable { mutableStateOf(settings.allowedPhones) }
+    var taxi by rememberSaveable { mutableStateOf(settings.taxiPlaces) }
 
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -144,6 +149,14 @@ fun MainScreen(vm: MainViewModel) {
             } catch (e: SecurityException) {
                 scope.launch { snackbar.showSnackbar(msgDenied) }
             }
+        }
+    }
+
+    val openSettings: (Intent) -> Unit = { intent ->
+        try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: ActivityNotFoundException) {
+            scope.launch { snackbar.showSnackbar(msgDenied) }
         }
     }
 
@@ -229,6 +242,49 @@ fun MainScreen(vm: MainViewModel) {
                         }
                         Text(stringResource(R.string.bt_hint), style = MaterialTheme.typography.bodySmall)
                         OutlinedButton(onClick = onDiscoverable) { Text(stringResource(R.string.btn_discoverable)) }
+                    }
+                }
+            }
+            if (BuildConfig.CONTROL_ENABLED) item(key = "control") {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.card_control_title), style = MaterialTheme.typography.titleMedium)
+                        if (control != null) {
+                            Text(stringResource(R.string.control_on), color = MaterialTheme.colorScheme.primary)
+                        } else {
+                            Text(stringResource(R.string.control_off), color = MaterialTheme.colorScheme.error)
+                        }
+                        Text(stringResource(R.string.control_hint), style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = { openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) {
+                            Text(stringResource(R.string.btn_open_accessibility))
+                        }
+                        OutlinedButton(onClick = {
+                            openSettings(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", context.packageName, null)
+                                )
+                            )
+                        }) { Text(stringResource(R.string.btn_open_app_info)) }
+                    }
+                }
+            }
+            if (BuildConfig.CONTROL_ENABLED) item(key = "taxi") {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.card_taxi_title), style = MaterialTheme.typography.titleMedium)
+                        OutlinedTextField(
+                            value = taxi,
+                            onValueChange = { taxi = it },
+                            label = { Text(stringResource(R.string.field_taxi)) },
+                            supportingText = { Text(stringResource(R.string.field_taxi_hint)) },
+                            minLines = 3,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Button(onClick = {
+                            vm.saveTaxi(taxi)
+                            scope.launch { snackbar.showSnackbar(msgSaved) }
+                        }) { Text(stringResource(R.string.btn_save)) }
                     }
                 }
             }

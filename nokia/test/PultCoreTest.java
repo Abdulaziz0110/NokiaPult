@@ -93,6 +93,18 @@ public class PultCoreTest {
         eq("id bad", Boolean.FALSE, Boolean.valueOf(PultCore.isIdValid("a b")));
         eq("id empty", Boolean.FALSE, Boolean.valueOf(PultCore.isIdValid("")));
 
+        // Ekran rejimi
+        String scr = "kod=0\nBosildi: Salom\nEkran: Yandex Go\n1. Куда? \u270e\n2. Заказать *\n12. 15 000 сум\n3x. emas";
+        Vector si = PultCore.screenItems(scr);
+        eq("screen items", Integer.valueOf(3), Integer.valueOf(si.size()));
+        eq("screen item 2", "Заказать *", si.elementAt(1));
+        eq("screen item 3", "15 000 сум", si.elementAt(2));
+        Vector sinfo = PultCore.screenInfo(scr);
+        eq("screen info", "[Bosildi: Salom, Ekran: Yandex Go, 3x. emas]", sinfo.toString());
+        eq("isScreenItem", Boolean.TRUE, Boolean.valueOf(PultCore.isScreenItem("40. x")));
+        eq("isScreenItem 4 raqam", Boolean.FALSE, Boolean.valueOf(PultCore.isScreenItem("1234. x")));
+        eq("isScreenItem yo'q", Boolean.FALSE, Boolean.valueOf(PultCore.isScreenItem("Ekran: 1. x")));
+
         if (a.length == 5) {
             eq("python bilan mos", a[4], PultCore.sign(a[0], a[1], a[2], a[3]));
         }
