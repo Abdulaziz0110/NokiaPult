@@ -130,8 +130,8 @@ class ExecTest(unittest.TestCase):
     def test_list_text(self):
         lines = pult.list_text(self.cfg).split("\n")
         self.assertEqual(lines[0], "OK")
-        self.assertIn("echo\tEcho\t1", lines)
-        self.assertIn("salom\tSalom\t0", lines)
+        self.assertIn("echo\tEcho\t1\tBoshqa\t", lines)
+        self.assertIn("salom\tSalom\t0\tBoshqa\t", lines)
 
 
 class FakeKoprik:
@@ -156,6 +156,10 @@ class FakeKoprik:
                     body = "OK\nFonar yoqildi"
                 elif q.get("a") == "say":
                     body = "OK\n" + q.get("v", "")
+                elif q.get("a") == "taxi_places":
+                    body = "OK\nuy\nish|x\n"
+                elif q.get("a") == "screen_image":
+                    body = "OK\nIMG " + "A" * 5000
                 else:
                     body = "ERR noma'lum amal"
                 b = body.encode("utf-8")
@@ -182,7 +186,10 @@ class KoprikTest(unittest.TestCase):
         p = os.path.join(d, "c.json")
         with open(p, "w", encoding="utf-8") as f:
             json.dump({"pin": "5829", "koprik_url": cls.fake.url + "/", "commands": {
-                "fonar": {"title": "Fonar", "koprik": "torch_on"},
+                "fonar": {"title": "Fonar", "koprik": "torch_on", "group": "Telefon"},
+                "rasm": {"title": "Rasm", "koprik": "screen_image"},
+                "taksi": {"title": "Taksi", "koprik": "taxi", "arg": True, "group": "Taksi",
+                          "variants_from": "taxi_places", "variants": ["ofis"]},
                 "gapir": {"title": "Gapir", "koprik": "say", "arg": True},
                 "yoq": {"title": "Yo'q", "koprik": "nimadir"},
             }}, f)
@@ -200,7 +207,20 @@ class KoprikTest(unittest.TestCase):
         self.assertEqual(pult.execute(self.cfg, "gapir", "Salom o'rtoq + 2"), "OK\nkod=0\nSalom o'rtoq + 2")
 
     def test_arg_rejected(self):
-        self.assertTrue(pult.execute(self.cfg, "gapir", "a;b").startswith("ERR"))
+        # koprik buyruqlari uchun keng matn (shell yo'q): ; ? ! va kirill ruxsat, boshqaruv belgilari va 300+ yo'q
+        self.assertEqual(pult.execute(self.cfg, "gapir", "Привет; qalaysan?!"), "OK\nkod=0\nПривет; qalaysan?!")
+        self.assertTrue(pult.execute(self.cfg, "gapir", "a\nb").startswith("ERR"))
+        self.assertTrue(pult.execute(self.cfg, "gapir", "x" * 301).startswith("ERR"))
+
+    def test_image_not_truncated(self):
+        r = pult.execute(self.cfg, "rasm", "")
+        self.assertTrue(r.startswith("OK\nkod=0\nIMG AAAA"))
+        self.assertEqual(len(r), len("OK\nkod=0\nIMG ") + 5000)
+
+    def test_list_groups_and_dynamic_variants(self):
+        lines = pult.list_text(self.cfg).split("\n")
+        self.assertIn("taksi\tTaksi\t1\tTaksi\tuy|ish x|ofis", lines)
+        self.assertIn("fonar\tFonar\t0\tTelefon\t", lines)
 
     def test_err_passthrough(self):
         self.assertEqual(pult.execute(self.cfg, "yoq", ""), "ERR noma'lum amal")
@@ -217,6 +237,102 @@ class KoprikTest(unittest.TestCase):
             json.dump({"pin": "5829", "commands": {"x": {"koprik": "a b"}}}, f)
         with self.assertRaises(pult.ConfigError):
             pult.load_config(p)
+
+
+class FakeAI:
+    """OpenAI-mos /chat/completions o'rinbosari."""
+
+    def __init__(self, mode="ok"):
+        import http.server as hs
+        outer = self
+        self.mode = mode
+        self.requests = []
+
+        class H(hs.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", "0"))
+                body = json.loads(self.rfile.read(n).decode("utf-8"))
+                outer.requests.append((self.path, self.headers.get("Authorization"), body))
+                if outer.mode == "404first" and body["model"] == "m1":
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+                if outer.mode == "401":
+                    self.send_response(401)
+                    self.end_headers()
+                    return
+                last = body["messages"][-1]["content"]
+                out = json.dumps({"choices": [{"message": {"content": "**Javob:** " + last}}]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(out)))
+                self.end_headers()
+                self.wfile.write(out)
+
+        self.srv = hs.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.url = "http://127.0.0.1:%d/v1" % self.srv.server_address[1]
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+
+    def stop(self):
+        self.srv.shutdown()
+        self.srv.server_close()
+
+
+class AITest(unittest.TestCase):
+    def make(self, fake, key="KEY1", models=None):
+        d = tempfile.mkdtemp()
+        p = os.path.join(d, "c.json")
+        ai = {"base_url": fake.url, "api_key": key, "max_history": 2}
+        if models:
+            ai["models"] = models
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump({"pin": "5829", "ai": ai, "commands": {
+                "ai": {"title": "AI", "ai": "ask", "arg": True},
+                "ai_yangi": {"title": "Yangi", "ai": "reset"}}}, f)
+        pult.AI_HISTORY.clear()
+        return pult.load_config(p)
+
+    def test_chat_with_history(self):
+        fake = FakeAI()
+        try:
+            cfg = self.make(fake)
+            self.assertEqual(pult.execute(cfg, "ai", "Salom?"), "OK\nkod=0\nJavob: Salom?")
+            pult.execute(cfg, "ai", "Ikkinchi")
+            pult.execute(cfg, "ai", "Uchinchi")
+            path, auth, body = fake.requests[-1]
+            self.assertEqual(path, "/v1/chat/completions")
+            self.assertEqual(auth, "Bearer KEY1")
+            self.assertEqual(body["messages"][0]["role"], "system")
+            # max_history=2 -> oxirgi 2 juftlik + yangi savol
+            self.assertEqual([m["content"] for m in body["messages"][1:]],
+                             ["Salom?", "Javob: Salom?", "Ikkinchi", "Javob: Ikkinchi", "Uchinchi"])
+            self.assertEqual(pult.execute(cfg, "ai_yangi", ""), "OK\nkod=0\nYangi suhbat boshlandi.")
+            pult.execute(cfg, "ai", "Toza")
+            self.assertEqual(len(fake.requests[-1][2]["messages"]), 2)
+        finally:
+            fake.stop()
+
+    def test_model_fallback_and_errors(self):
+        fake = FakeAI("404first")
+        try:
+            cfg = self.make(fake, models=["m1", "m2"])
+            self.assertEqual(pult.execute(cfg, "ai", "Q"), "OK\nkod=0\nJavob: Q")
+            self.assertEqual([r[2]["model"] for r in fake.requests], ["m1", "m2"])
+            fake.mode = "401"
+            self.assertIn("kaliti noto'g'ri", pult.execute(cfg, "ai", "Q"))
+            self.assertTrue(pult.execute(cfg, "ai", "").startswith("ERR savol"))
+        finally:
+            fake.stop()
+
+    def test_no_key_and_unreachable(self):
+        fake = FakeAI()
+        fake.stop()
+        cfg = self.make(fake, key="")
+        self.assertIn("kalit.sh", pult.execute(cfg, "ai", "Q"))
+        cfg = self.make(fake)
+        self.assertIn("ulanib bo'lmadi", pult.execute(cfg, "ai", "Q"))
 
 
 class ConfigTest(unittest.TestCase):

@@ -7,152 +7,248 @@
   "commands": {
     "info": {
       "title": "Telefon haqida",
-      "koprik": "info"
+      "koprik": "info",
+      "group": "Telefon"
     },
     "batareya": {
       "title": "Batareya",
-      "koprik": "battery"
+      "koprik": "battery",
+      "group": "Telefon"
     },
     "fonar_on": {
       "title": "Fonar yoq",
-      "koprik": "torch_on"
+      "koprik": "torch_on",
+      "group": "Telefon"
     },
     "fonar_off": {
       "title": "Fonar o'chir",
-      "koprik": "torch_off"
+      "koprik": "torch_off",
+      "group": "Telefon"
     },
     "topish": {
       "title": "Telefonni topish (jiring)",
-      "koprik": "ring"
+      "koprik": "ring",
+      "group": "Telefon"
     },
     "topish_stop": {
       "title": "Jiringni to'xtat",
-      "koprik": "ring_stop"
+      "koprik": "ring_stop",
+      "group": "Telefon"
     },
     "tebran": {
       "title": "Tebranish",
-      "koprik": "vibrate"
+      "koprik": "vibrate",
+      "group": "Telefon"
+    },
+    "ekran_yoq": {
+      "title": "Ekranni yoqish",
+      "koprik": "wake",
+      "group": "Telefon"
+    },
+    "qulflash": {
+      "title": "Ekranni qulflash",
+      "koprik": "lock",
+      "group": "Telefon"
+    },
+    "skrinshot": {
+      "title": "Skrinshot olish",
+      "koprik": "screenshot",
+      "group": "Telefon"
     },
     "ovoz_up": {
       "title": "Ovoz +",
-      "koprik": "volume_up"
+      "koprik": "volume_up",
+      "group": "Ovoz va musiqa"
     },
     "ovoz_down": {
       "title": "Ovoz -",
-      "koprik": "volume_down"
+      "koprik": "volume_down",
+      "group": "Ovoz va musiqa"
     },
     "ovoz_foiz": {
-      "title": "Ovoz darajasi (0-100)",
+      "title": "Ovoz darajasi",
       "koprik": "volume_set",
-      "arg": true
+      "group": "Ovoz va musiqa",
+      "arg": true,
+      "variants": [
+        "0",
+        "25",
+        "50",
+        "75",
+        "100"
+      ]
     },
     "ovoz_jim": {
       "title": "Ovozsiz / qaytarish",
-      "koprik": "mute"
+      "koprik": "mute",
+      "group": "Ovoz va musiqa"
     },
     "musiqa": {
       "title": "Musiqa: pauza / davom",
-      "koprik": "media_play_pause"
+      "koprik": "media_play_pause",
+      "group": "Ovoz va musiqa"
     },
     "keyingi": {
       "title": "Musiqa: keyingi",
-      "koprik": "media_next"
+      "koprik": "media_next",
+      "group": "Ovoz va musiqa"
     },
     "oldingi": {
       "title": "Musiqa: oldingi",
-      "koprik": "media_prev"
-    },
-    "xabar": {
-      "title": "Bildirishnoma yuborish",
-      "koprik": "notify",
-      "arg": true
+      "koprik": "media_prev",
+      "group": "Ovoz va musiqa"
     },
     "gapir": {
       "title": "Ovoz bilan o'qish",
       "koprik": "say",
-      "arg": true
+      "group": "Ovoz va musiqa",
+      "arg": true,
+      "variants": [
+        "Salom",
+        "Men yetib keldim",
+        "Eshikni oching"
+      ]
     },
     "ekran": {
       "title": "Ekranni o'qish",
-      "koprik": "screen"
+      "koprik": "screen",
+      "group": "Ekran"
+    },
+    "ekran_rasm": {
+      "title": "Ekran rasmi",
+      "koprik": "screen_image",
+      "group": "Ekran",
+      "timeout": 30
     },
     "bos": {
       "title": "Bosish (raqam yoki matn)",
       "koprik": "tap",
+      "group": "Ekran",
       "arg": true
     },
     "bos_xy": {
       "title": "Bosish (x y)",
       "koprik": "tap_xy",
+      "group": "Ekran",
       "arg": true
     },
     "surish": {
-      "title": "Surish (yuqori/past/chap/ong)",
+      "title": "Surish",
       "koprik": "swipe",
-      "arg": true
+      "group": "Ekran",
+      "arg": true,
+      "variants": [
+        "yuqori",
+        "past",
+        "chap",
+        "ong"
+      ]
     },
     "yozish": {
       "title": "Matn yozish",
       "koprik": "type",
+      "group": "Ekran",
       "arg": true
     },
     "orqaga": {
       "title": "Orqaga tugmasi",
-      "koprik": "back"
+      "koprik": "back",
+      "group": "Ekran"
     },
     "uy": {
       "title": "Bosh ekran",
-      "koprik": "home"
+      "koprik": "home",
+      "group": "Ekran"
     },
     "oxirgi": {
       "title": "Oxirgi ilovalar",
-      "koprik": "recents"
+      "koprik": "recents",
+      "group": "Ekran"
     },
     "bildirishnomalar": {
-      "title": "Bildirishnomalarni ochish",
-      "koprik": "notifications"
+      "title": "Bildirishnomalar paneli",
+      "koprik": "notifications",
+      "group": "Ekran"
     },
     "panel": {
       "title": "Tezkor sozlamalar paneli",
-      "koprik": "quick_settings"
-    },
-    "qulflash": {
-      "title": "Ekranni qulflash",
-      "koprik": "lock"
-    },
-    "skrinshot": {
-      "title": "Skrinshot olish",
-      "koprik": "screenshot"
-    },
-    "ekran_yoq": {
-      "title": "Ekranni yoqish",
-      "koprik": "wake"
+      "koprik": "quick_settings",
+      "group": "Ekran"
     },
     "ilova": {
-      "title": "Ilova ochish (nomi)",
+      "title": "Ilova ochish",
       "koprik": "open_app",
+      "group": "Ekran",
       "arg": true,
-      "timeout": 20
+      "timeout": 20,
+      "variants": [
+        "Telegram",
+        "Instagram",
+        "YouTube",
+        "Yandex Go",
+        "WhatsApp",
+        "Chrome"
+      ]
     },
     "ilovalar": {
       "title": "Ilovalar ro'yxati",
-      "koprik": "apps"
+      "koprik": "apps",
+      "group": "Ekran"
+    },
+    "xabarlar": {
+      "title": "Kelgan xabarlar",
+      "koprik": "notif_list",
+      "group": "Xabarlar"
+    },
+    "xabar_och": {
+      "title": "Xabarni Redmi da ochish (raqam)",
+      "koprik": "notif_open",
+      "group": "Xabarlar",
+      "arg": true
+    },
+    "xabar_javob": {
+      "title": "Xabarga javob (raqam matn)",
+      "koprik": "notif_reply",
+      "group": "Xabarlar",
+      "arg": true
+    },
+    "xabar": {
+      "title": "Redmi ga eslatma yuborish",
+      "koprik": "notify",
+      "group": "Xabarlar",
+      "arg": true
     },
     "taksi": {
-      "title": "Taksi chaqirish (manzil)",
+      "title": "Taksi chaqirish",
       "koprik": "taxi",
+      "group": "Taksi",
       "arg": true,
-      "timeout": 45
+      "timeout": 45,
+      "variants_from": "taxi_places"
     },
     "taksi_tasdiq": {
       "title": "Taksi tasdiqlash (BUYURTMA!)",
       "koprik": "taxi_confirm",
+      "group": "Taksi",
       "timeout": 30
     },
     "taksi_holat": {
       "title": "Taksi holati",
       "koprik": "taxi_status",
+      "group": "Taksi",
       "timeout": 20
+    },
+    "ai": {
+      "title": "AI ga savol",
+      "ai": "ask",
+      "arg": true,
+      "group": "AI yordamchi",
+      "timeout": 60
+    },
+    "ai_yangi": {
+      "title": "AI: yangi suhbat",
+      "ai": "reset",
+      "group": "AI yordamchi"
     },
     "termux": {
       "title": "Termux holati",
@@ -160,7 +256,8 @@
         "sh",
         "-c",
         "uptime; df -h /data | tail -1"
-      ]
+      ],
+      "group": "Termux"
     },
     "skript": {
       "title": "salom.sh skripti",
@@ -168,8 +265,13 @@
         "sh",
         "salom.sh"
       ],
-      "cwd": "skriptlar"
+      "cwd": "skriptlar",
+      "group": "Termux"
     }
   },
-  "koprik_url": "http://127.0.0.1:8081"
+  "koprik_url": "http://127.0.0.1:8081",
+  "ai": {
+    "api_key": "",
+    "model": "gemini-flash-latest"
+  }
 }

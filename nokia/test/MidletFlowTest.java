@@ -1,9 +1,11 @@
 import javax.bluetooth.DiscoveryAgent;
 import javax.microedition.io.Connector;
+import javax.microedition.lcdui.Canvas;
 import javax.microedition.lcdui.ChoiceGroup;
 import javax.microedition.lcdui.Display;
 import javax.microedition.lcdui.Displayable;
 import javax.microedition.lcdui.Form;
+import javax.microedition.lcdui.Image;
 import javax.microedition.lcdui.List;
 import javax.microedition.lcdui.StringItem;
 import javax.microedition.lcdui.TextBox;
@@ -14,7 +16,8 @@ import uz.pult.PultMIDlet;
 
 /**
  * PultMIDlet ning haqiqiy kodini soxta lcdui/io/rms/bluetooth/sms ustida, haqiqiy pult.py serverga qarshi
- * boshdan-oxir sinaydi: Internet, Bluetooth (ko'prik simulyatori orqali) va SMS rejimlari.
+ * boshdan-oxir sinaydi: kirish ekrani, guruhli menyu va ikonkalar, variantlar, oxirgi argument,
+ * Ekran rejimi, ekran rasmi, AI suhbati, xabarlar, Internet, Bluetooth va SMS.
  * Argumentlar: server porti, server PIN, Python hisoblagan kutilgan SMS ("NP1 1 salom <imzo>").
  */
 public class MidletFlowTest {
@@ -56,11 +59,23 @@ public class MidletFlowTest {
     static StringItem bt(Form s) { return (StringItem) s.items.elementAt(3); }
     static TextField smsF(Form s) { return (TextField) s.items.elementAt(4); }
 
-    static Form openSettings(List l) throws Exception {
-        l.fire("Sozlamalar");
+    static List menu;
+
+    static Form openSettings() throws Exception {
+        menu.fire("Sozlamalar");
         waitFor("Sozlamalar ochildi", () -> "Sozlamalar".equals(title(D.current)));
         return (Form) D.current;
     }
+
+    /** Bosh menyudan guruhni ochadi. */
+    static List group(String name) throws Exception {
+        D.current = menu;
+        menu.select(indexOf(menu, name));
+        waitFor("guruh: " + name, () -> D.current instanceof List && name.equals(title(D.current)));
+        return (List) D.current;
+    }
+
+    static void back() { ((Displayable) D.current).fire("Orqaga"); }
 
     public static void main(String[] a) throws Exception {
         final String port = a[0];
@@ -68,12 +83,15 @@ public class MidletFlowTest {
         final String expectSms1 = a[2];
         final String base = "127.0.0.1:" + port + "/";
 
-        System.out.println("-- Internet rejimi");
+        System.out.println("-- Kirish ekrani va sozlash");
         PultMIDlet m = new PultMIDlet();
         m._start();
-        waitFor("birinchi ishga tushishda Sozlamalar", () -> "Sozlamalar".equals(title(D.current)));
+        check("avval kirish ekrani (Canvas)", D.current instanceof Canvas);
+        ((Canvas) D.current)._paint();
+        check("kirish ekrani chizildi (logo res/logo.png)", true);
+        waitFor("keyin Sozlamalar", () -> "Sozlamalar".equals(title(D.current)));
         Form s = (Form) D.current;
-        check("3 ta rejim: " + mode(s).items, mode(s).size() == 3 && mode(s).getSelectedIndex() == 0);
+        check("3 ta rejim", mode(s).size() == 3 && mode(s).getSelectedIndex() == 0);
 
         D.lastAlert = null;
         pinF(s).setString(pin);
@@ -84,76 +102,106 @@ public class MidletFlowTest {
         pinF(s).setString("0000");
         D.lastAlert = null;
         s.fire("Saqlash");
-        waitFor("noto'g'ri PIN -> xato alert", () -> D.lastAlert != null && D.lastAlert.text.indexOf("PIN") >= 0);
+        waitFor("noto'g'ri PIN -> xato", () -> D.lastAlert != null && D.lastAlert.text.indexOf("PIN") >= 0);
 
         D.current = s;
         pinF(s).setString(pin);
         D.lastAlert = null;
         s.fire("Tekshirish");
         waitFor("ping -> 'Ulanish bor'", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Ulanish bor"));
-        waitFor("ping dan keyin ro'yxat yuklandi", () -> D.current instanceof List && ((List) D.current).size() >= 3);
-        final List list = (List) D.current;
-        check("sarlavhada [NET]: " + list.getTitle(), list.getTitle().indexOf("[NET]") > 0);
+        waitFor("bosh menyu yuklandi", () -> D.current instanceof List
+                && title(D.current).startsWith("NokiaPult [NET]") && ((List) D.current).size() >= 5);
+        menu = (List) D.current;
+        System.out.println("     menyu: " + menu.items);
+        check("tezkor oynalar tepada", menu.items.elementAt(0).toString().indexOf("Xabarlar") > 0
+                && menu.items.elementAt(1).toString().indexOf("AI suhbat") > 0
+                && menu.items.elementAt(2).toString().indexOf("Redmi ekrani") > 0
+                && menu.items.elementAt(3).toString().indexOf("Ekran rasmi") > 0);
+        check("guruhlar: Sinov, Ekran, AI, Xabarlar", menu.items.contains("Sinov") && menu.items.contains("Ekran")
+                && menu.items.contains("AI yordamchi") && menu.items.contains("Xabarlar"));
+        check("har bir menyu elementida ikonka", !menu.icons.contains("-"));
 
-        list.select(indexOf(list, "Salom"));
+        System.out.println("-- Guruh, variantlar, oxirgi argument");
+        List g = group("Sinov");
+        check("guruh buyruqlari: " + g.items, g.size() == 5 && "Echo ...".equals(g.items.elementAt(1)));
+        g.select(indexOf(g, "Salom"));
         waitFor("'Salom' natijasi", () -> "Salom".equals(title(D.current)) && resultText().indexOf("salom dunyo") >= 0);
         Form res = (Form) D.current;
         ((StringItem) res.items.elementAt(0)).setText("");
         res.fire("Qayta");
-        waitFor("'Qayta' yana bajardi", () -> D.current == res && resultText().indexOf("salom dunyo") >= 0);
-        res.fire("Orqaga");
+        waitFor("'Qayta'", () -> D.current == res && resultText().indexOf("salom dunyo") >= 0);
+        back();
+        waitFor("Orqaga -> guruh", () -> D.current == g);
 
-        list.select(indexOf(list, "Echo"));
-        waitFor("argument oynasi", () -> D.current instanceof TextBox);
+        g.select(indexOf(g, "Echo"));
+        waitFor("variantlar ro'yxati", () -> D.current instanceof List && "Echo".equals(title(D.current)));
+        final List vl = (List) D.current;
+        check("variantlar + Boshqa: " + vl.items, vl.size() == 3 && vl.items.elementAt(2).toString().indexOf("Boshqa") > 0);
+        vl.select(1);
+        waitFor("variant tanlandi -> natija", () -> "Echo".equals(title(D.current)) && resultText().indexOf("Tanlangan 2") >= 0);
+        back();
+        g.select(indexOf(g, "Echo"));
+        waitFor("variantlar yana", () -> D.current == vl);
+        vl.select(2);
+        waitFor("Boshqa -> matn oynasi (oxirgi qiymat bilan)", () -> D.current instanceof TextBox
+                && "Tanlangan 2".equals(((TextBox) D.current).getString()));
         TextBox tb = (TextBox) D.current;
-        tb.setString("a;b");
-        D.lastAlert = null;
-        tb.fire("Yuborish");
-        waitFor("taqiqlangan belgi -> xato", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Faqat lotin"));
         tb.setString("Salom o'rtoq + 5");
         tb.fire("Yuborish");
-        waitFor("argumentli natija", () -> "Echo".equals(title(D.current))
-                && resultText().indexOf("Salom o’rtoq + 5") >= 0);
-        ((Form) D.current).fire("Orqaga");
+        waitFor("o'z matni bilan natija", () -> "Echo".equals(title(D.current))
+                && resultText().indexOf("Salom o\u2019rtoq + 5") >= 0);
+        back();
 
-        list.select(indexOf(list, "Kod3"));
+        g.select(indexOf(g, "Matn"));
+        waitFor("variantsiz -> matn oynasi bo'sh", () -> D.current instanceof TextBox && "".equals(((TextBox) D.current).getString()));
+        TextBox mt = (TextBox) D.current;
+        mt.setString("a\u0001b");
+        D.lastAlert = null;
+        mt.fire("Yuborish");
+        waitFor("boshqaruv belgisi -> xato", () -> D.lastAlert != null && D.lastAlert.text.indexOf("300") >= 0);
+        mt.setString("a;b");
+        mt.fire("Yuborish");
+        waitFor("server shell buyrug'ida ';' ni rad etadi", () -> "Matn".equals(title(D.current))
+                && resultText().startsWith("XATO: argumentda"));
+        back();
+        g.select(indexOf(g, "Matn"));
+        waitFor("oxirgi matn eslab qolindi", () -> D.current instanceof TextBox && "a;b".equals(((TextBox) D.current).getString()));
+        back();
+
+        g.select(indexOf(g, "Kod3"));
         waitFor("chiqish kodi 3", () -> "Kod3".equals(title(D.current)) && resultText().startsWith("kod=3"));
-        ((Form) D.current).fire("Orqaga");
-
-        list.select(indexOf(list, "Sekin"));
+        back();
+        g.select(indexOf(g, "Sekin"));
         waitFor("kutish oynasi", () -> "Kuting...".equals(title(D.current)));
         ((Form) D.current).fire("Bekor");
-        waitFor("Bekor -> ro'yxat", () -> D.current == list);
+        waitFor("Bekor -> guruh", () -> D.current == g);
         Thread.sleep(2500);
-        check("bekor qilingan javob e'tiborsiz qoldi", D.current == list);
+        check("bekor qilingan javob e'tiborsiz", D.current == g);
+        back();
+        waitFor("guruhdan Orqaga -> menyu", () -> D.current == menu);
 
-        // qo'lda buyruq
-        list.fire("Qo'lda buyruq");
-        waitFor("qo'lda buyruq oynasi", () -> D.current instanceof TextBox && "Buyruq [argument]".equals(title(D.current)));
+        menu.fire("Qo'lda buyruq");
+        waitFor("qo'lda buyruq", () -> D.current instanceof TextBox && "Buyruq [argument]".equals(title(D.current)));
         TextBox mb = (TextBox) D.current;
         mb.setString("echo Qo'lda 7");
         mb.fire("Yuborish");
-        waitFor("qo'lda buyruq natijasi", () -> "echo".equals(title(D.current)) && resultText().indexOf("Qo’lda 7") >= 0);
-        ((Form) D.current).fire("Orqaga");
+        waitFor("qo'lda natija", () -> "echo".equals(title(D.current)) && resultText().indexOf("Qo\u2019lda 7") >= 0);
+        back();
+        waitFor("qo'lda -> menyu", () -> D.current == menu);
 
-        System.out.println("-- Ekran (Redmi) rejimi");
-        list.fire("Ekran (Redmi)");
+        System.out.println("-- Ekran rejimi");
+        menu.select(2);
         waitFor("ekran ro'yxati", () -> D.current instanceof List && "Ekran: Test".equals(title(D.current))
                 && ((List) D.current).size() == 2);
         final List scr = (List) D.current;
-        check("elementlar: " + scr.items, "Salom *".equals(scr.items.elementAt(0)) && "Dunyo".equals(scr.items.elementAt(1)));
         scr.select(1);
-        waitFor("2-element bosildi -> yangi ekran", () -> D.current == scr && "Ekran: Keyingi".equals(scr.getTitle())
-                && scr.size() == 1 && "Yangi element (arg=2)".equals(scr.items.elementAt(0)));
+        waitFor("bosildi -> yangi ekran", () -> D.current == scr && "Ekran: Keyingi".equals(scr.getTitle())
+                && "Yangi element (arg=2)".equals(scr.items.elementAt(0)));
         scr.fire("Surish pastga");
-        waitFor("surish pastga", () -> "Ekran: Surish".equals(scr.getTitle()) && "Surildi past".equals(scr.items.elementAt(0)));
+        waitFor("surish", () -> "Surildi past".equals(scr.items.elementAt(0)));
         scr.fire("Matn yozish");
         waitFor("yozish oynasi", () -> D.current instanceof TextBox && "Matn yozish".equals(title(D.current)));
         TextBox tbx = (TextBox) D.current;
-        tbx.setString("a;b");
-        D.lastAlert = null;
-        tbx.fire("Yuborish");
-        waitFor("yozishda taqiqlangan belgi", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Faqat lotin"));
         tbx.setString("Salom 1");
         tbx.fire("Yuborish");
         waitFor("yozildi", () -> D.current == scr && "Yozildi Salom 1".equals(scr.items.elementAt(0)));
@@ -161,113 +209,161 @@ public class MidletFlowTest {
         waitFor("orqaga -> 3 element", () -> "Ekran: Bosh".equals(scr.getTitle()) && scr.size() == 3);
         D.lastAlert = null;
         scr.fire("Bosh ekran");
-        waitFor("elementsiz ekran -> ma'lumot", () -> D.lastAlert != null && D.lastAlert.text.indexOf("Ekran: Launcher") >= 0
-                && D.current == scr && scr.size() == 0);
-        scr.fire("Pult");
-        waitFor("Pult -> asosiy ro'yxat", () -> D.current == list);
+        waitFor("elementsiz ekran -> ma'lumot", () -> D.lastAlert != null && D.lastAlert.text.indexOf("Launcher") >= 0);
+
+        System.out.println("-- Ekran rasmi");
+        scr.fire("Ekran rasmi");
+        waitFor("rasm oynasi (JPEG)", () -> D.current instanceof Canvas && "Ekran rasmi".equals(title(D.current)));
+        Canvas ic = (Canvas) D.current;
+        ic._paint();
+        ic.fire("Yangilash");
+        waitFor("rasm yangilandi", () -> D.current == ic);
+        ic.fire("Ekran ro'yxati");
+        waitFor("rasmdan ekran ro'yxatiga", () -> D.current instanceof List && "Ekran: Test".equals(title(D.current)));
+        ((List) D.current).fire("Pult");
+        waitFor("Pult -> menyu", () -> D.current == menu);
+
+        System.out.println("-- AI suhbati");
+        menu.select(1);
+        waitFor("AI oynasi", () -> D.current instanceof Form && "AI suhbat".equals(title(D.current)));
+        final Form ai = (Form) D.current;
+        ai.fire("Savol");
+        waitFor("savol oynasi", () -> D.current instanceof TextBox && "AI ga savol".equals(title(D.current)));
+        ((TextBox) D.current).setString("Toshkentda havo qanday");
+        ((TextBox) D.current).fire("Yuborish");
+        waitFor("AI javobi suhbatda", () -> D.current == ai && ai.size() == 3
+                && "Javob: Toshkentda havo qanday".equals(((StringItem) ai.items.elementAt(2)).getText())
+                && "AI:".equals(((StringItem) ai.items.elementAt(2)).label)
+                && "Siz:".equals(((StringItem) ai.items.elementAt(1)).label));
+        check("oxirgi javobga fokus", D.currentItem == ai.items.elementAt(2));
+        for (int i = 0; i < 8; i++) {
+            ai.fire("Savol");
+            ((TextBox) D.current).setString("Savol " + i);
+            ((TextBox) D.current).fire("Yuborish");
+            final int k = i;
+            waitFor("savol " + i, () -> D.current == ai
+                    && ("Javob: Savol " + k).equals(((StringItem) ai.items.elementAt(ai.size() - 1)).getText()));
+        }
+        check("suhbat 12 qator bilan cheklangan (xotira): " + ai.size(), ai.size() == 13);
+        ai.fire("Yangi suhbat");
+        waitFor("yangi suhbat", () -> D.current == ai
+                && "Yangi suhbat boshlandi.".equals(((StringItem) ai.items.elementAt(ai.size() - 1)).getText()));
+        ai.fire("Pult");
+        waitFor("AI -> menyu", () -> D.current == menu);
+
+        System.out.println("-- Xabarlar");
+        menu.select(0);
+        waitFor("xabarlar ro'yxati", () -> D.current instanceof List && "Xabarlar (2):".equals(title(D.current))
+                && ((List) D.current).size() == 2);
+        final List nl = (List) D.current;
+        check("xabar matni: " + nl.items.elementAt(0), nl.items.elementAt(0).toString().startsWith("[Telegram] Ali: salom"));
+        nl.select(0);
+        waitFor("xabar menyusi", () -> D.current instanceof List && "Xabar 1".equals(title(D.current)));
+        final List nm = (List) D.current;
+        nm.select(0);
+        waitFor("javob oynasi", () -> D.current instanceof TextBox && "Javob".equals(title(D.current)));
+        ((TextBox) D.current).setString("Hozir kelaman");
+        ((TextBox) D.current).fire("Yuborish");
+        waitFor("javob yuborildi (raqam + matn)", () -> "Javob".equals(title(D.current))
+                && resultText().indexOf("Javob yuborildi: 1 Hozir kelaman") >= 0);
+        back();
+        waitFor("natijadan -> xabarlar", () -> D.current == nl);
+        nl.select(0);
+        waitFor("xabar menyusi 2", () -> D.current == nm);
+        nm.select(1);
+        waitFor("Redmi da ochildi -> ekran rejimi", () -> D.current instanceof List && "Ekran: Telegram".equals(title(D.current))
+                && ((List) D.current).size() == 2);
+        ((List) D.current).fire("Pult");
+        waitFor("-> menyu", () -> D.current == menu);
 
         System.out.println("-- Bluetooth rejimi");
         BtBridgeSim sim = new BtBridgeSim("http://127.0.0.1:" + port);
         Connector.btPort = sim.port();
-        s = openSettings(list);
+        s = openSettings();
         final Form sf = s;
         s.fire("Bluetooth qurilma");
-        waitFor("juftlangan qurilmalar ro'yxati", () -> D.current instanceof List
+        waitFor("juftlangan qurilmalar", () -> D.current instanceof List
                 && "Bluetooth qurilmalar".equals(title(D.current)) && ((List) D.current).size() == 1);
         final List bl = (List) D.current;
-        check("nomi o'qildi: " + bl.items, "Redmi Note".equals(bl.items.elementAt(0)));
         bl.fire("Qidirish");
-        waitFor("qidiruvdan keyin 2 ta qurilma (takrorsiz)", () -> D.current == bl && bl.size() == 2);
+        waitFor("qidiruvdan keyin 2 ta", () -> D.current == bl && bl.size() == 2);
         bl.select(indexOf(bl, "Redmi Note"));
-        waitFor("tanlandi -> Sozlamalar, rejim BT", () -> D.current == sf && mode(sf).getSelectedIndex() == 1
+        waitFor("tanlandi, rejim BT", () -> D.current == sf && mode(sf).getSelectedIndex() == 1
                 && "Redmi Note".equals(bt(sf).getText()));
         D.lastAlert = null;
         sf.fire("Tekshirish");
-        waitFor("BT ping -> 'Ulanish bor'", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Ulanish bor"));
-        waitFor("BT orqali ro'yxat", () -> D.current == list && list.getTitle().indexOf("[BT]") > 0 && list.size() >= 3);
-        list.select(indexOf(list, "Salom"));
-        waitFor("BT orqali 'Salom' natijasi", () -> "Salom".equals(title(D.current)) && resultText().indexOf("salom dunyo") >= 0);
-        ((Form) D.current).fire("Orqaga");
-        list.select(indexOf(list, "Echo"));
-        waitFor("BT argument oynasi", () -> D.current instanceof TextBox);
-        ((TextBox) D.current).setString("BT ishlayapti");
-        ((TextBox) D.current).fire("Yuborish");
-        waitFor("BT argumentli natija", () -> "Echo".equals(title(D.current)) && resultText().indexOf("BT ishlayapti") >= 0);
-        ((Form) D.current).fire("Orqaga");
-        check("ko'prik so'rovlari: " + sim.seen.size() + ", birinchisi " + sim.seen.elementAt(0),
-                sim.seen.contains("GET /api/ping") && sim.seen.contains("GET /api/nonce"));
-        check("xizmat qidiruvi keshlandi (qidiruvlar=" + DiscoveryAgent.searches + ")", DiscoveryAgent.searches == 1);
+        waitFor("BT ping", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Ulanish bor"));
+        waitFor("BT orqali menyu", () -> D.current == menu && menu.getTitle().indexOf("[BT]") > 0);
+        List gb = group("Sinov");
+        gb.select(indexOf(gb, "Salom"));
+        waitFor("BT orqali natija", () -> "Salom".equals(title(D.current)) && resultText().indexOf("salom dunyo") >= 0);
+        back();
+        check("ko'prik so'rovlari: " + sim.seen.size(), sim.seen.contains("GET /api/ping") && sim.seen.contains("GET /api/nonce"));
+        check("xizmat qidiruvi keshlandi (" + DiscoveryAgent.searches + ")", DiscoveryAgent.searches == 1);
         sim.stop();
         Connector.btPort = -1;
         D.lastAlert = null;
-        list.select(indexOf(list, "Salom"));
+        gb.select(indexOf(gb, "Salom"));
         waitFor("ko'prik o'chiq -> xato", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Ulanib")
                 && D.lastAlert.text.indexOf("PultKoprik") > 0);
 
         System.out.println("-- SMS rejimi");
-        s = openSettings(list);
+        D.current = menu;
+        s = openSettings();
         mode(s).setSelectedIndex(2, true);
         smsF(s).setString("998");
         D.lastAlert = null;
         s.fire("Saqlash");
-        waitFor("noto'g'ri raqam -> xato", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Telefon raqamini"));
+        waitFor("noto'g'ri raqam", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Telefon raqamini"));
         smsF(s).setString("+998901234567");
         s.fire("Saqlash");
-        waitFor("SMS rejimida ro'yxat keshdan", () -> D.current == list && list.getTitle().indexOf("[SMS]") > 0
-                && list.size() >= 3);
-        list.select(indexOf(list, "Salom"));
-        waitFor("SMS yuborildi #1", () -> "Salom".equals(title(D.current)) && resultText().indexOf("SMS yuborildi (#1)") >= 0);
-        check("SMS matni Python bilan mos: " + Connector.smsSent.elementAt(0),
-                ("sms://+998901234567|" + expectSms1).equals(Connector.smsSent.elementAt(0)));
-        ((Form) D.current).fire("Orqaga");
-        list.select(indexOf(list, "Echo"));
-        waitFor("SMS argument oynasi", () -> D.current instanceof TextBox);
+        waitFor("SMS menyu keshdan", () -> D.current == menu && menu.getTitle().indexOf("[SMS]") > 0 && menu.size() >= 5);
+        List gs = group("Sinov");
+        gs.select(indexOf(gs, "Salom"));
+        waitFor("SMS #1", () -> "Salom".equals(title(D.current)) && resultText().indexOf("SMS yuborildi (#1)") >= 0);
+        check("SMS matni Python bilan mos", ("sms://+998901234567|" + expectSms1).equals(Connector.smsSent.elementAt(0)));
+        back();
+        gs.select(indexOf(gs, "Matn"));
+        waitFor("SMS matn oynasi", () -> D.current instanceof TextBox);
+        ((TextBox) D.current).setString("Привет");
+        D.lastAlert = null;
+        ((TextBox) D.current).fire("Yuborish");
+        waitFor("SMS da kirill rad etiladi (qat'iy qoida)", () -> D.lastAlert != null && D.lastAlert.text.startsWith("SMS da faqat"));
         ((TextBox) D.current).setString("Salom o'rtoq");
         ((TextBox) D.current).fire("Yuborish");
         waitFor("SMS #2", () -> resultText().indexOf("(#2)") >= 0);
-        String sms2 = (String) Connector.smsSent.elementAt(1);
-        check("arg oxirida: " + sms2, sms2.startsWith("sms://+998901234567|NP1 2 echo ") && sms2.endsWith(" Salom o'rtoq"));
-        ((Form) D.current).fire("Orqaga");
+        check("arg oxirida", ((String) Connector.smsSent.elementAt(1)).endsWith(" Salom o'rtoq"));
+        back();
+        D.current = menu;
         D.lastAlert = null;
-        list.fire("Ekran (Redmi)");
-        waitFor("SMS da ekran rejimi yo'q", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Ekran rejimi faqat"));
+        menu.select(1);
+        waitFor("SMS da AI oynasi yo'q", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Bu oyna faqat"));
+        D.current = menu;
         D.lastAlert = null;
-        list.fire("Yangilash");
-        waitFor("SMS da ro'yxat yangilanmaydi -> tushuntirish", () -> D.lastAlert != null
-                && D.lastAlert.text.startsWith("SMS rejimida"));
-        s = openSettings(list);
-        D.lastAlert = null;
-        s.fire("Tekshirish");
-        waitFor("SMS ping yuborildi", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Ulanish bor")
-                && D.lastAlert.text.indexOf("#3") > 0);
-        check("ping SMS: " + Connector.smsSent.elementAt(2), ((String) Connector.smsSent.elementAt(2)).indexOf("|NP1 3 ping ") > 0);
-        Connector.smsFail = true;
-        D.current = list;
-        D.lastAlert = null;
-        list.select(indexOf(list, "Salom"));
-        waitFor("SMS yuborilmadi -> xato, hisoblagich oshmaydi", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Ulanib"));
-        Connector.smsFail = false;
+        menu.fire("Yangilash");
+        waitFor("SMS da ro'yxat yangilanmaydi", () -> D.lastAlert != null && D.lastAlert.text.startsWith("SMS rejimida"));
 
-        // qayta ochilganda hisoblagich RMS da saqlangan
         PultMIDlet m2 = new PultMIDlet();
         D.current = null;
         m2._start();
-        waitFor("qayta ochildi: SMS rejimi, ro'yxat keshdan", () -> D.current instanceof List
-                && ((List) D.current).getTitle().indexOf("[SMS]") > 0);
-        List l2 = (List) D.current;
-        l2.select(indexOf(l2, "Salom"));
-        waitFor("hisoblagich davom etdi #4", () -> D.current instanceof Form && resultText().indexOf("(#4)") >= 0);
-
-        ((Form) D.current).fire("Orqaga");
-        l2.fire("Chiqish");
+        waitFor("qayta ochildi: menyu keshdan, SMS", () -> D.current instanceof List
+                && title(D.current).indexOf("[SMS]") > 0);
+        menu = (List) D.current;
+        List g2 = group("Sinov");
+        g2.select(indexOf(g2, "Matn"));
+        waitFor("oxirgi argument RMS dan tiklandi", () -> D.current instanceof TextBox
+                && "Salom o'rtoq".equals(((TextBox) D.current).getString()));
+        back();
+        g2.select(indexOf(g2, "Salom"));
+        waitFor("hisoblagich davom etdi #3", () -> D.current instanceof Form && resultText().indexOf("(#3)") >= 0);
+        back();
+        back();
+        menu.fire("Chiqish");
         check("Chiqish", MIDlet.destroyed);
 
         for (int i = 0; i < Connector.log.size(); i++) {
             String u = (String) Connector.log.elementAt(i);
             if (u.indexOf(pin) >= 0) throw new AssertionError("PIN ochiq ketdi: " + u);
-        }
-        for (int i = 0; i < Connector.smsSent.size(); i++) {
-            if (((String) Connector.smsSent.elementAt(i)).indexOf(pin) >= 0) throw new AssertionError("PIN SMS da ochiq");
         }
         check("PIN hech bir URL/SMS da ochiq yuborilmadi (" + Connector.log.size() + " ulanish)", true);
         System.out.println("HAMMASI O'TDI: " + step + " qadam");

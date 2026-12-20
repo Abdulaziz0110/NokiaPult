@@ -69,6 +69,33 @@ object Taxi {
         return -1
     }
 
+    private val PLATE = Regex("\\b\\d{2}\\s?[A-Z]\\s?\\d{3}\\s?[A-Z]{2}\\b|\\b\\d{2}\\s?\\d{3}\\s?[A-Z]{3}\\b")
+    private val ETA_WORDS = listOf("мин", "min", "daq")
+    private val MONEY_WORDS = listOf("сум", "so'm", "so\u2019m", "sum", "uzs", "₽")
+    private val STATUS_WORDS = listOf(
+        "водитель", "haydovchi", "едет", "приедет", "ожида", "подъехал", "на месте", "поиск", "ищем",
+        "в пути", "заказ", "kutyapti", "yetib",
+    )
+
+    /**
+     * Taksi holati uchun eng muhim qatorlar: holat, kelish vaqti, narx, mashina raqami.
+     * Har tur bo'yicha birinchi mos qatorlar, takrorsiz, ekrandagi tartibda.
+     */
+    fun statusLines(items: List<ScreenItem>, max: Int = 8): List<String> {
+        val picked = LinkedHashSet<String>()
+        for (it in items) {
+            val t = it.text
+            val low = t.lowercase()
+            val hit = PLATE.containsMatchIn(t.uppercase()) ||
+                (ETA_WORDS.any { w -> low.contains(w) } && t.any { c -> c.isDigit() }) ||
+                (MONEY_WORDS.any { w -> low.contains(w) } && t.any { c -> c.isDigit() }) ||
+                STATUS_WORDS.any { w -> low.contains(w) }
+            if (hit) picked.add(t)
+            if (picked.size >= max) break
+        }
+        return picked.toList()
+    }
+
     /** Narx/tarif/vaqt ko'rinadigan qatorlar (Nokia ga qisqa xulosa uchun). */
     fun summary(items: List<ScreenItem>, max: Int = 8): List<String> =
         items.map { it.text }

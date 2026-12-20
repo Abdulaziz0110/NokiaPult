@@ -1,21 +1,30 @@
 package uz.pult.koprik.control
 
 import android.accessibilityservice.AccessibilityService
+import android.app.ActivityOptions
+import android.app.PendingIntent
+import android.app.RemoteInput
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.PowerManager
 import uz.pult.engine.LocalApi
+import uz.pult.engine.Notifs
 import uz.pult.engine.PhoneAction
 import uz.pult.engine.ScreenModel
 import uz.pult.engine.SwipeDir
 import uz.pult.engine.TapTarget
 import uz.pult.engine.Taxi
+import uz.pult.koprik.BuildConfig
 import uz.pult.koprik.R
 import uz.pult.koprik.data.SettingsStore
+import uz.pult.koprik.notif.NotifStore
+import java.util.Base64
+import java.util.TimeZone
 
 /** Ekran boshqaruvi va Yandex Go taksi amallari. Fon oqimida chaqiriladi. */
 class ControlActions(context: Context, private val settings: SettingsStore) {
@@ -24,8 +33,17 @@ class ControlActions(context: Context, private val settings: SettingsStore) {
     private val pm: PackageManager = ctx.packageManager
 
     fun run(action: PhoneAction, value: String): String {
-        if (action == PhoneAction.WAKE) return wake()
-        if (action == PhoneAction.APPS) return apps()
+        when (action) {
+            PhoneAction.WAKE -> return wake()
+            PhoneAction.APPS -> return apps()
+            PhoneAction.TAXI_PLACES -> return LocalApi.ok(
+                Taxi.parsePlaces(settings.load().taxiPlaces).joinToString("\n") { it.name }
+            )
+            PhoneAction.NOTIF_LIST -> return notifList()
+            PhoneAction.NOTIF_OPEN -> return notifOpen(value)
+            PhoneAction.NOTIF_REPLY -> return notifReply(value)
+            else -> Unit
+        }
         val c = ControlBridge.control ?: return LocalApi.err(ctx.getString(R.string.ctl_err_disabled))
         return when (action) {
             PhoneAction.SCREEN -> LocalApi.ok(screenText(c))
@@ -54,6 +72,7 @@ class ControlActions(context: Context, private val settings: SettingsStore) {
             PhoneAction.TAXI -> taxi(c, value)
             PhoneAction.TAXI_CONFIRM -> taxiConfirm(c)
             PhoneAction.TAXI_STATUS -> taxiStatus(c)
+            PhoneAction.SCREEN_IMAGE -> screenImage(c)
             else -> LocalApi.err(ctx.getString(R.string.api_err_action))
         }
     }
@@ -242,7 +261,91 @@ class ControlActions(context: Context, private val settings: SettingsStore) {
             if (!launchPackage(c, Taxi.PACKAGE)) return LocalApi.err(ctx.getString(R.string.taxi_err_not_installed))
             pause(3000)
         }
-        return LocalApi.ok(screenText(c))
+        val items = ScreenModel.select(c.snapshot())
+        ControlBridge.lastItems = items
+        val lines = Taxi.statusLines(items)
+        return if (lines.isEmpty()) {
+            LocalApi.ok(ctx.getString(R.string.taxi_status_none) + "\n" + screenText(c))
+        } else {
+            LocalApi.ok(ctx.getString(R.string.taxi_status_head) + "\n" + lines.joinToString("\n"))
+        }
+    }
+
+    // ---------------- ekran rasmi ----------------
+
+    private fun screenImage(c: ScreenControl): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return LocalApi.err(ctx.getString(R.string.ctl_err_old_android))
+        val jpg = c.screenshotJpeg(IMG_W, IMG_H, IMG_QUALITY)
+            ?: return LocalApi.err(ctx.getString(R.string.img_err_failed))
+        return LocalApi.ok("IMG " + Base64.getEncoder().encodeToString(jpg))
+    }
+
+    // ---------------- bildirishnomalar ----------------
+
+    private fun notifUnavailable(): String? {
+        if (!BuildConfig.CONTROL_ENABLED) return LocalApi.err(ctx.getString(R.string.notif_err_full_only))
+        if (!NotifStore.connected.value) return LocalApi.err(ctx.getString(R.string.notif_err_disabled))
+        return null
+    }
+
+    private fun notifList(): String {
+        notifUnavailable()?.let { return it }
+        val items = NotifStore.snapshot().take(Notifs.MAX_SHOW)
+        NotifStore.lastShown = items.map { it.key }
+        if (items.isEmpty()) return LocalApi.ok(ctx.getString(R.string.notif_empty))
+        val now = System.currentTimeMillis()
+        val text = Notifs.format(items, TimeZone.getDefault().getOffset(now).toLong())
+        return LocalApi.ok(ctx.getString(R.string.notif_header, items.size) + "\n" + text)
+    }
+
+    private fun pickNotif(n: Int) = NotifStore.lastShown.getOrNull(n - 1)?.let { NotifStore.find(it) }
+
+    private fun sendPi(pi: PendingIntent, fill: Intent?) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val opts = ActivityOptions.makeBasic()
+                .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                .toBundle()
+            pi.send(ctx, 0, fill, null, null, null, opts)
+        } else {
+            pi.send(ctx, 0, fill)
+        }
+    }
+
+    private fun notifOpen(value: String): String {
+        notifUnavailable()?.let { return it }
+        val n = Notifs.parseIndex(value) ?: return LocalApi.err(ctx.getString(R.string.notif_err_index_arg))
+        val (item, h) = pickNotif(n) ?: return LocalApi.err(ctx.getString(R.string.notif_err_gone, n))
+        val pi = h.open ?: return LocalApi.err(ctx.getString(R.string.notif_err_cannot_open))
+        try {
+            sendPi(pi, null)
+        } catch (e: PendingIntent.CanceledException) {
+            return LocalApi.err(ctx.getString(R.string.notif_err_gone, n))
+        }
+        val c = ControlBridge.control
+        if (c != null) {
+            pause(1500)
+            return LocalApi.ok(ctx.getString(R.string.notif_opened, item.app) + "\n" + screenText(c))
+        }
+        return LocalApi.ok(ctx.getString(R.string.notif_opened, item.app))
+    }
+
+    private fun notifReply(value: String): String {
+        notifUnavailable()?.let { return it }
+        val (n, text) = Notifs.parseReply(value) ?: return LocalApi.err(ctx.getString(R.string.notif_err_reply_arg))
+        val (item, h) = pickNotif(n) ?: return LocalApi.err(ctx.getString(R.string.notif_err_gone, n))
+        val pi = h.reply
+        val inputs = h.remoteInputs
+        if (pi == null || inputs == null) return LocalApi.err(ctx.getString(R.string.notif_err_no_reply, item.app))
+        val intent = Intent()
+        val results = Bundle()
+        for (ri in inputs) results.putCharSequence(ri.resultKey, text)
+        RemoteInput.addResultsToIntent(inputs, intent, results)
+        try {
+            sendPi(pi, intent)
+        } catch (e: PendingIntent.CanceledException) {
+            return LocalApi.err(ctx.getString(R.string.notif_err_gone, n))
+        }
+        return LocalApi.ok(ctx.getString(R.string.notif_replied, item.app, item.title))
     }
 
     private fun pause(ms: Long) {
@@ -257,5 +360,8 @@ class ControlActions(context: Context, private val settings: SettingsStore) {
         private const val MAX_APPS = 80
         private const val TAXI_WAIT_MS = 20_000
         private const val CONFIRM_WINDOW_MS = 5 * 60_000L
+        private const val IMG_W = 240
+        private const val IMG_H = 300
+        private const val IMG_QUALITY = 55
     }
 }

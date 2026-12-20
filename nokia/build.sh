@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")"
 PROGUARD_JAR="${PROGUARD_JAR:-../../tools/proguard-7.6.1/lib/proguard.jar}"
-VER="1.2.0"
+VER="1.3.0"
 B=build
 rm -rf "$B" dist
 mkdir -p "$B/stubs" "$B/classes" "$B/jar" dist
@@ -25,7 +25,7 @@ java -jar "$PROGUARD_JAR" \
 
 echo "[4/5] JAR"
 (cd "$B/jar" && jar xf ../pg.jar && rm -rf META-INF)
-cp res/icon.png "$B/jar/icon.png"
+cp res/*.png "$B/jar/"
 cat > "$B/MANIFEST.MF" <<EOF
 Manifest-Version: 1.0
 MIDlet-1: NokiaPult, /icon.png, uz.pult.PultMIDlet

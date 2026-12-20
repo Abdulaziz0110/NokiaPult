@@ -106,6 +106,19 @@ Tayyor buyruqlar: holat, batareya, fonar yoq/o'chir, tebranish, bildirishnoma, o
 | `blok: ko'p noto'g'ri PIN` | 5 ta xato PIN → 10 daqiqa blok. Kuting yoki serverni qayta yoqing |
 | `Internetga ruxsat berilmadi` | 1-bo'limdagi ilova ruxsatlarini sozlang |
 
+## 6d. v1.3: avtostart, AI, xabarlar, ekran rasmi
+
+- **Avtostart:** `yangilash.sh` `~/.bashrc` ga yozadi — Termux ni ochishning o'zi serverni yoqadi.
+  PultKoprik telefon yonganda o'zi yonadi; Full versiya server o'chiq bo'lsa Termux ni o'zi ochadi
+  (Xiaomi: PultKoprik uchun **Avtozapusk** va **Batareya: cheklovsiz**).
+- **AI suhbat:** bepul Gemini kaliti (aistudio.google.com → Get API key) → Termux: `sh ~/pult/kalit.sh KALIT` →
+  `sh ~/pult/start_termux.sh`. Nokia: bosh menyu → **▶ AI suhbat** → Savol.
+- **Xabarlar (Full):** PultKoprik → **Bildirishnomalarga ruxsat**. Nokia: **▶ Xabarlar** → xabarni tanlang →
+  **Javob yozish** yoki **Redmi da ochish**.
+- **Ekran rasmi (Full, Android 11+):** Nokia: **▶ Ekran rasmi** — Redmi ekrani Nokia da rasm bo'lib ko'rinadi.
+- **Nokia:** kirish ekrani, bo'limlar va ikonkalar, tanlash ro'yxatlari (taksi manzillari, ovoz foizi, surish),
+  har buyruq oxirgi yozilgan matnni eslaydi, Internet/Bluetooth da kirill va ? ! belgilar ham yoziladi.
+
 ## 6c. Redmi ekranini boshqarish va Yandex taksi (PultKoprik-Full)
 
 `PultKoprik-Full.apk` (Play Protect ni vaqtincha o'chirib o'rnatiladi) → PultKoprik → **Maxsus imkoniyatlarni ochish** → PultKoprik → yoqish.

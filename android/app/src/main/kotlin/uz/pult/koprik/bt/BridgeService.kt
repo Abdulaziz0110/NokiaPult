@@ -1,6 +1,7 @@
 package uz.pult.koprik.bt
 
 import android.Manifest
+import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
@@ -25,6 +26,7 @@ import uz.pult.engine.BtProtocol
 import uz.pult.koprik.PultApp
 import uz.pult.koprik.R
 import uz.pult.koprik.control.ControlActions
+import uz.pult.koprik.control.ControlBridge
 import uz.pult.koprik.phone.LocalApiServer
 import uz.pult.koprik.phone.PhoneActions
 import uz.pult.koprik.ui.MainActivity
@@ -49,6 +51,9 @@ class BridgeService : Service() {
     private var acceptThread: Thread? = null
     private val workers: ExecutorService = Executors.newCachedThreadPool()
     private var actions: PhoneActions? = null
+
+    @Volatile
+    private var termuxChecked = false
     private var api: LocalApiServer? = null
 
     private val container get() = (application as PultApp).container
@@ -66,6 +71,10 @@ class BridgeService : Service() {
         }
         state.value = true
         startLocalApi()
+        if (!termuxChecked) {
+            termuxChecked = true
+            workers.execute { autoTermux() }
+        }
         if (!running) {
             startServer()
         }
@@ -107,6 +116,54 @@ class BridgeService : Service() {
             log(getString(R.string.log_bt_error, e.message ?: e.javaClass.simpleName))
             false
         }
+    }
+
+    private fun serverAlive(): Boolean = try {
+        container.client.get("/api/ping").startsWith("OK")
+    } catch (e: IOException) {
+        false
+    }
+
+    private fun sleepQuietly(ms: Long): Boolean = try {
+        Thread.sleep(ms)
+        true
+    } catch (e: InterruptedException) {
+        Thread.currentThread().interrupt()
+        false
+    }
+
+    /**
+     * Server (Termux) ishlamayotgan bo'lsa, Termux ni ochib beradi - Termux ochilganda server o'zi yonadi
+     * (yangilash.sh ~/.bashrc ga avtostart qo'shgan). Fondan ilova ochish uchun ekran boshqaruvi kerak (Full).
+     */
+    private fun autoTermux() {
+        if (!container.settings.load().autoTermux || serverAlive()) return
+        var c = ControlBridge.control
+        var waited = 0L
+        while (c == null && waited < 90_000L) {
+            if (!sleepQuietly(3_000L)) return
+            waited += 3_000L
+            c = ControlBridge.control
+        }
+        if (c == null) {
+            log(getString(R.string.log_termux_need_manual))
+            return
+        }
+        if (serverAlive()) return
+        val intent = packageManager.getLaunchIntentForPackage(TERMUX)
+        if (intent == null) {
+            log(getString(R.string.log_termux_not_installed))
+            return
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (!c.launch(intent)) {
+            log(getString(R.string.log_termux_need_manual))
+            return
+        }
+        log(getString(R.string.log_termux_opening))
+        if (!sleepQuietly(12_000L)) return
+        c.global(AccessibilityService.GLOBAL_ACTION_HOME)
+        log(getString(if (serverAlive()) R.string.log_termux_server_ok else R.string.log_termux_server_down))
     }
 
     /** Telefon amallari uchun lokal API (pult.py -> 127.0.0.1:8081). Bluetooth dan mustaqil ishlaydi. */
@@ -258,6 +315,7 @@ class BridgeService : Service() {
 
     companion object {
         const val ACTION_STOP = "uz.pult.koprik.STOP"
+        const val TERMUX = "com.termux"
         private const val CHANNEL = "bridge"
         private const val NOTIF_ID = 7
 

@@ -105,6 +105,46 @@ public class PultCoreTest {
         eq("isScreenItem 4 raqam", Boolean.FALSE, Boolean.valueOf(PultCore.isScreenItem("1234. x")));
         eq("isScreenItem yo'q", Boolean.FALSE, Boolean.valueOf(PultCore.isScreenItem("Ekran: 1. x")));
 
+        // v1.3 ro'yxat: guruh va variantlar
+        Vector v2 = PultCore.parseList("OK\nfonar\tFonar\t0\tTelefon\t\ntaksi\tTaksi\t1\tTaksi\tuy|ish\neski\tEski\t1");
+        eq("v2 size", Integer.valueOf(3), Integer.valueOf(v2.size()));
+        String[] f0 = (String[]) v2.elementAt(0);
+        String[] f1 = (String[]) v2.elementAt(1);
+        String[] f2 = (String[]) v2.elementAt(2);
+        eq("v2 fonar", "fonar|Fonar|0|Telefon|", f0[0] + "|" + f0[1] + "|" + f0[2] + "|" + f0[3] + "|" + f0[4]);
+        eq("v2 taksi variants", "uy|ish", f1[4]);
+        eq("v2 eski format -> Boshqa", "Boshqa", f2[3]);
+        eq("groups", "[Telefon, Taksi, Boshqa]", PultCore.groups(v2).toString());
+        eq("variants", "[uy, ish]", PultCore.variants(" uy | ish |").toString());
+        eq("variants bo'sh", Integer.valueOf(0), Integer.valueOf(PultCore.variants("").size()));
+        eq("split", "[a, , b]", PultCore.split("a\t\tb", '\t').toString());
+
+        // keng matn (Internet/BT)
+        eq("text kirill", Boolean.TRUE, Boolean.valueOf(PultCore.isTextValid("\u041f\u0440\u0438\u0432\u0435\u0442, qalaysan? (ok!)")));
+        eq("text control", Boolean.FALSE, Boolean.valueOf(PultCore.isTextValid("a\nb")));
+        eq("text 301", Boolean.FALSE, Boolean.valueOf(PultCore.isTextValid(rep('x', 301))));
+
+        // base64 (java.util.Base64 bilan solishtirish)
+        byte[] raw = new byte[256];
+        for (int i = 0; i < 256; i++) raw[i] = (byte) i;
+        for (int n = 0; n <= 256; n += 37) {
+            byte[] part = new byte[n];
+            System.arraycopy(raw, 0, part, 0, n);
+            String enc = java.util.Base64.getEncoder().encodeToString(part);
+            eq("base64 " + n, java.util.Arrays.toString(part), java.util.Arrays.toString(PultCore.base64Decode(enc)));
+        }
+        eq("base64 noto'g'ri", null, PultCore.base64Decode("ab$c"));
+        eq("img payload", "[-1, -40, -1]", java.util.Arrays.toString(PultCore.imageFromPayload("kod=0\nIMG /9j/")));
+        eq("img yo'q", null, PultCore.imageFromPayload("kod=0\nmatn"));
+
+        // oxirgi argumentlar
+        java.util.Hashtable ht = new java.util.Hashtable();
+        ht.put("taksi", "uy business");
+        ht.put("ai", "ko'p\tqator\nmatn");
+        java.util.Hashtable back = PultCore.decodeArgs(PultCore.encodeArgs(ht));
+        eq("args taksi", "uy business", back.get("taksi"));
+        eq("args tozalangan", "ko'p qator matn", back.get("ai"));
+
         if (a.length == 5) {
             eq("python bilan mos", a[4], PultCore.sign(a[0], a[1], a[2], a[3]));
         }

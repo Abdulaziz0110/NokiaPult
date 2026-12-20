@@ -4,15 +4,20 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Path
 import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
+import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import uz.pult.engine.ScreenItem
 import uz.pult.engine.ScreenModel
 import uz.pult.engine.SwipeDir
+import java.io.ByteArrayOutputStream
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
@@ -186,6 +191,43 @@ class ControlService : AccessibilityService(), ScreenControl {
         false
     } catch (e: SecurityException) {
         false
+    }
+
+    override fun screenshotJpeg(maxW: Int, maxH: Int, quality: Int): ByteArray? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        val latch = CountDownLatch(1)
+        var bmp: Bitmap? = null
+        val exec = Executors.newSingleThreadExecutor()
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, exec, object : TakeScreenshotCallback {
+                override fun onSuccess(result: ScreenshotResult) {
+                    val hw = result.hardwareBuffer
+                    try {
+                        bmp = Bitmap.wrapHardwareBuffer(hw, result.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false)
+                    } finally {
+                        hw.close()
+                    }
+                    latch.countDown()
+                }
+
+                override fun onFailure(errorCode: Int) {
+                    latch.countDown()
+                }
+            })
+            latch.await(5, TimeUnit.SECONDS)
+        } finally {
+            exec.shutdown()
+        }
+        val src = bmp ?: return null
+        val scale = minOf(maxW.toFloat() / src.width, maxH.toFloat() / src.height, 1f)
+        val w = (src.width * scale).toInt().coerceAtLeast(1)
+        val h = (src.height * scale).toInt().coerceAtLeast(1)
+        val small = Bitmap.createScaledBitmap(src, w, h, true)
+        val out = ByteArrayOutputStream()
+        small.compress(Bitmap.CompressFormat.JPEG, quality, out)
+        if (small !== src) small.recycle()
+        src.recycle()
+        return out.toByteArray()
     }
 
     companion object {

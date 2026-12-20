@@ -42,7 +42,14 @@ enum class PhoneAction(val id: String, val needsValue: Boolean = false) {
     // Yandex Go taksi
     TAXI("taxi", needsValue = true),
     TAXI_CONFIRM("taxi_confirm"),
-    TAXI_STATUS("taxi_status");
+    TAXI_STATUS("taxi_status"),
+    TAXI_PLACES("taxi_places"),
+
+    // Ekran rasmi (Nokia da ko'rish) va bildirishnomalar (Telegram, Instagram...)
+    SCREEN_IMAGE("screen_image"),
+    NOTIF_LIST("notif_list"),
+    NOTIF_OPEN("notif_open", needsValue = true),
+    NOTIF_REPLY("notif_reply", needsValue = true);
 
     companion object {
         fun byId(id: String): PhoneAction? = entries.firstOrNull { it.id == id }

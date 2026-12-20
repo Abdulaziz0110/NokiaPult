@@ -18,16 +18,23 @@ PORT=$(python3 -c "import socket;s=socket.socket();s.bind(('127.0.0.1',0));print
 PY=$(command -v python3)
 cat > "$OUT/test.json" <<EOF
 {"pin": "qwerty77", "port": $PORT, "host": "127.0.0.1", "commands": {
- "salom": {"title": "Salom", "run": ["$PY", "-c", "print('salom dunyo')"]},
- "echo":  {"title": "Echo", "arg": true, "run": ["$PY", "-c", "import sys;print(sys.argv[1])", "{arg}"]},
- "kod3":  {"title": "Kod3", "run": ["$PY", "-c", "import sys;sys.exit(3)"]},
- "sekin": {"title": "Sekin", "timeout": 10, "run": ["$PY", "-c", "import time;time.sleep(1.5);print('kech')"]},
- "ekran": {"title": "Ekranni o'qish", "run": ["$PY", "$ROOT/test/fake_screen.py", "ekran"]},
- "bos": {"title": "Bosish", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "bos", "{arg}"]},
- "surish": {"title": "Surish", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "surish", "{arg}"]},
- "yozish": {"title": "Yozish", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "yozish", "{arg}"]},
- "orqaga": {"title": "Orqaga", "run": ["$PY", "$ROOT/test/fake_screen.py", "orqaga"]},
- "uy": {"title": "Bosh ekran", "run": ["$PY", "$ROOT/test/fake_screen.py", "uy"]}
+ "salom": {"title": "Salom", "group": "Sinov", "run": ["$PY", "-c", "print('salom dunyo')"]},
+ "echo":  {"title": "Echo", "group": "Sinov", "arg": true, "variants": ["Tanlangan 1", "Tanlangan 2"], "run": ["$PY", "-c", "import sys;print(sys.argv[1])", "{arg}"]},
+ "matn":  {"title": "Matn", "group": "Sinov", "arg": true, "run": ["$PY", "-c", "import sys;print(sys.argv[1])", "{arg}"]},
+ "kod3":  {"title": "Kod3", "group": "Sinov", "run": ["$PY", "-c", "import sys;sys.exit(3)"]},
+ "sekin": {"title": "Sekin", "group": "Sinov", "timeout": 10, "run": ["$PY", "-c", "import time;time.sleep(1.5);print('kech')"]},
+ "ekran": {"title": "Ekranni o'qish", "group": "Ekran", "run": ["$PY", "$ROOT/test/fake_screen.py", "ekran"]},
+ "ekran_rasm": {"title": "Ekran rasmi", "group": "Ekran", "run": ["$PY", "$ROOT/test/fake_screen.py", "ekran_rasm"]},
+ "bos": {"title": "Bosish", "group": "Ekran", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "bos", "{arg}"]},
+ "surish": {"title": "Surish", "group": "Ekran", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "surish", "{arg}"]},
+ "yozish": {"title": "Yozish", "group": "Ekran", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "yozish", "{arg}"]},
+ "orqaga": {"title": "Orqaga", "group": "Ekran", "run": ["$PY", "$ROOT/test/fake_screen.py", "orqaga"]},
+ "uy": {"title": "Bosh ekran", "group": "Ekran", "run": ["$PY", "$ROOT/test/fake_screen.py", "uy"]},
+ "ai": {"title": "AI ga savol", "group": "AI yordamchi", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "ai", "{arg}"]},
+ "ai_yangi": {"title": "AI yangi", "group": "AI yordamchi", "run": ["$PY", "$ROOT/test/fake_screen.py", "ai_yangi"]},
+ "xabarlar": {"title": "Kelgan xabarlar", "group": "Xabarlar", "run": ["$PY", "$ROOT/test/fake_screen.py", "xabarlar"]},
+ "xabar_och": {"title": "Ochish", "group": "Xabarlar", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "xabar_och", "{arg}"]},
+ "xabar_javob": {"title": "Javob", "group": "Xabarlar", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "xabar_javob", "{arg}"]}
 }}
 EOF
 python3 ../server/pult.py "$OUT/test.json" > "$OUT/server.log" 2>&1 &

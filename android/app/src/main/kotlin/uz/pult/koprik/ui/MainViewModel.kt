@@ -40,6 +40,10 @@ class MainViewModel(private val c: AppContainer) : ViewModel() {
 
     fun saveTaxi(text: String) = c.settings.saveTaxiPlaces(text)
 
+    fun setAutoStart(on: Boolean) = c.settings.setAutoStart(on)
+
+    fun setAutoTermux(on: Boolean) = c.settings.setAutoTermux(on)
+
     fun resetCounter() = c.settings.resetCounter()
 
     fun clearLog() {

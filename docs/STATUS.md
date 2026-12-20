@@ -1,5 +1,11 @@
 # NokiaPult — STATUS
 
+> v1.3 (2026-12-20): server 34 test (AI suhbat soxta OpenAI serverga qarshi, guruh/variantlar, avtostart skripti),
+> Nokia 80 birlik + 98 qadam oqim testi (kirish ekrani, guruhli menyu, variantlar, oxirgi argument, Ekran, ekran rasmi,
+> AI, xabarlar, Internet/BT/SMS), Android engine testlari CI da. Haqiqiy qurilmada sinalmagan: AI (Gemini kaliti bilan),
+> bildirishnomalarga javob (Telegram RemoteInput), ekran rasmi (Android 11+ takeScreenshot), Termux avtomatik ochilishi,
+> Nokia da Canvas/ikonkalar ko'rinishi.
+
 Sana: 2026-12-07 · Nokia ilovasi 1.1.0 · PultKoprik (Android) 1.0.0 · Server 1.0
 
 ## VERIFIED (ishga tushirib tekshirilgan)

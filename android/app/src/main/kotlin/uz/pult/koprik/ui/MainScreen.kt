@@ -57,6 +57,7 @@ import uz.pult.koprik.BuildConfig
 import uz.pult.koprik.R
 import uz.pult.koprik.bt.BridgeService
 import uz.pult.koprik.control.ControlBridge
+import uz.pult.koprik.notif.NotifStore
 import uz.pult.koprik.data.LogEntry
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -88,6 +89,8 @@ fun MainScreen(vm: MainViewModel) {
     val check by vm.checkState.collectAsStateWithLifecycle()
     val btOn by BridgeService.isRunning.collectAsStateWithLifecycle()
     val control by ControlBridge.connected.collectAsStateWithLifecycle()
+    val notifOn by NotifStore.connected.collectAsStateWithLifecycle()
+    val msgNoTermux = stringResource(R.string.msg_no_termux)
 
     var url by rememberSaveable { mutableStateOf(settings.serverUrl) }
     var pin by rememberSaveable { mutableStateOf(settings.pin) }
@@ -157,6 +160,15 @@ fun MainScreen(vm: MainViewModel) {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: ActivityNotFoundException) {
             scope.launch { snackbar.showSnackbar(msgDenied) }
+        }
+    }
+
+    val openTermux: () -> Unit = {
+        val i = context.packageManager.getLaunchIntentForPackage(BridgeService.TERMUX)
+        if (i == null) {
+            scope.launch { snackbar.showSnackbar(msgNoTermux) }
+        } else {
+            openSettings(i)
         }
     }
 
@@ -242,6 +254,41 @@ fun MainScreen(vm: MainViewModel) {
                         }
                         Text(stringResource(R.string.bt_hint), style = MaterialTheme.typography.bodySmall)
                         OutlinedButton(onClick = onDiscoverable) { Text(stringResource(R.string.btn_discoverable)) }
+                    }
+                }
+            }
+            item(key = "auto") {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.card_auto_title), style = MaterialTheme.typography.titleMedium)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.auto_start_switch), Modifier.weight(1f))
+                            Switch(checked = settings.autoStart, onCheckedChange = { vm.setAutoStart(it) })
+                        }
+                        if (BuildConfig.CONTROL_ENABLED) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(R.string.auto_termux_switch), Modifier.weight(1f))
+                                Switch(checked = settings.autoTermux, onCheckedChange = { vm.setAutoTermux(it) })
+                            }
+                        }
+                        Text(stringResource(R.string.auto_hint), style = MaterialTheme.typography.bodySmall)
+                        Button(onClick = openTermux) { Text(stringResource(R.string.btn_open_termux)) }
+                    }
+                }
+            }
+            if (BuildConfig.CONTROL_ENABLED) item(key = "notif") {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.card_notif_title), style = MaterialTheme.typography.titleMedium)
+                        if (notifOn) {
+                            Text(stringResource(R.string.notif_on), color = MaterialTheme.colorScheme.primary)
+                        } else {
+                            Text(stringResource(R.string.notif_off), color = MaterialTheme.colorScheme.error)
+                        }
+                        Text(stringResource(R.string.notif_hint), style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = {
+                            openSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        }) { Text(stringResource(R.string.btn_open_notif_access)) }
                     }
                 }
             }

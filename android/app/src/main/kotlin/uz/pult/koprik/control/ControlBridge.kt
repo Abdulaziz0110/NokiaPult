@@ -30,6 +30,9 @@ interface ScreenControl {
 
     /** Xizmat konteksti orqali ilova ochish (fon cheklovlarisiz). */
     fun launch(intent: Intent): Boolean
+
+    /** Ekran rasmi JPEG (maxW x maxH ga sig'diriladi). Android 11 dan past yoki xatoda null. */
+    fun screenshotJpeg(maxW: Int, maxH: Int, quality: Int): ByteArray?
 }
 
 object ControlBridge {

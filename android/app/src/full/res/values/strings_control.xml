@@ -2,4 +2,5 @@
 <resources>
     <string name="control_service_label">PultKoprik ekran boshqaruvi</string>
     <string name="control_service_description">Nokia NokiaPult ilovasidan kelgan buyruqlar bilan ekranni o\'qish, bosish, surish va matn yozish uchun. Ekran mazmuni hech qayerga saqlanmaydi va yuborilmaydi, faqat Nokia so\'raganda javob sifatida beriladi.</string>
+    <string name="notif_service_label">PultKoprik xabarlar</string>
 </resources>

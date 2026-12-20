@@ -381,36 +381,185 @@ public final class PultCore {
         return body.substring(i + 1);
     }
 
+    /** Satrni belgi bo'yicha bo'lish (bo'sh qismlar ham qoladi). */
+    public static Vector split(String s, char sep) {
+        Vector out = new Vector();
+        int start = 0;
+        while (true) {
+            int i = s.indexOf(sep, start);
+            if (i < 0) {
+                out.addElement(s.substring(start));
+                return out;
+            }
+            out.addElement(s.substring(start, i));
+            start = i + 1;
+        }
+    }
+
+    public static final String DEFAULT_GROUP = "Boshqa";
+
     /**
-     * Ro'yxat javobini ajratadi. Natija: har biri String[3] {id, nomi, "0"/"1"}.
-     * Xato bo'lsa null.
+     * Ro'yxat javobini ajratadi. Qator: id TAB nomi TAB arg(0/1) [TAB guruh [TAB v1|v2]].
+     * Natija: har biri String[5] {id, nomi, "0"/"1", guruh, variantlar("|" bilan)}. Xato bo'lsa null.
      */
     public static Vector parseList(String body) {
         if (!isOk(body)) {
             return null;
         }
         Vector out = new Vector();
-        String rest = okPayload(body);
-        int start = 0;
-        while (start <= rest.length()) {
-            int nl = rest.indexOf('\n', start);
-            String line = nl < 0 ? rest.substring(start) : rest.substring(start, nl);
+        Vector ls = split(okPayload(body), '\n');
+        for (int i = 0; i < ls.size(); i++) {
+            String line = (String) ls.elementAt(i);
             if (line.endsWith("\r")) {
                 line = line.substring(0, line.length() - 1);
             }
-            int t1 = line.indexOf('\t');
-            if (t1 > 0) {
-                int t2 = line.indexOf('\t', t1 + 1);
-                String id = line.substring(0, t1);
-                String title = t2 < 0 ? line.substring(t1 + 1) : line.substring(t1 + 1, t2);
-                String arg = t2 < 0 ? "0" : line.substring(t2 + 1).trim();
-                out.addElement(new String[] {id, title, "1".equals(arg) ? "1" : "0"});
+            Vector f = split(line, '\t');
+            if (f.size() < 2 || ((String) f.elementAt(0)).length() == 0) {
+                continue;
             }
-            if (nl < 0) {
-                break;
-            }
-            start = nl + 1;
+            String arg = f.size() > 2 ? ((String) f.elementAt(2)).trim() : "0";
+            String group = f.size() > 3 ? ((String) f.elementAt(3)).trim() : "";
+            String variants = f.size() > 4 ? ((String) f.elementAt(4)).trim() : "";
+            out.addElement(new String[] {(String) f.elementAt(0), (String) f.elementAt(1),
+                "1".equals(arg) ? "1" : "0", group.length() == 0 ? DEFAULT_GROUP : group, variants});
         }
         return out;
+    }
+
+    /** Guruhlar ro'yxatdagi tartibda, takrorsiz. */
+    public static Vector groups(Vector commands) {
+        Vector out = new Vector();
+        for (int i = 0; i < commands.size(); i++) {
+            String g = ((String[]) commands.elementAt(i))[3];
+            if (out.indexOf(g) < 0) {
+                out.addElement(g);
+            }
+        }
+        return out;
+    }
+
+    /** Variantlar: "uy|ish" -> {uy, ish}; bo'sh -> bo'sh vektor. */
+    public static Vector variants(String v) {
+        Vector out = new Vector();
+        if (v == null || v.length() == 0) {
+            return out;
+        }
+        Vector parts = split(v, '|');
+        for (int i = 0; i < parts.size(); i++) {
+            String p = ((String) parts.elementAt(i)).trim();
+            if (p.length() > 0) {
+                out.addElement(p);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Internet/Bluetooth uchun matn: istalgan bosiladigan belgi (kirill ham), 300 tagacha.
+     * Buyruqqa qarab aniq tekshiruvni server qiladi.
+     */
+    public static boolean isTextValid(String a) {
+        if (a.length() > 300) {
+            return false;
+        }
+        for (int i = 0; i < a.length(); i++) {
+            char c = a.charAt(i);
+            if (c < 32 || c == 127) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // ---------------- Base64 (ekran rasmi) ----------------
+
+    private static int b64(char c) {
+        if (c >= 'A' && c <= 'Z') {
+            return c - 'A';
+        }
+        if (c >= 'a' && c <= 'z') {
+            return c - 'a' + 26;
+        }
+        if (c >= '0' && c <= '9') {
+            return c - '0' + 52;
+        }
+        if (c == '+' || c == '-') {
+            return 62;
+        }
+        if (c == '/' || c == '_') {
+            return 63;
+        }
+        return -1;
+    }
+
+    /** Base64 -> baytlar (bo'sh joy va "=" e'tiborsiz). Noto'g'ri belgi bo'lsa null. */
+    public static byte[] base64Decode(String s) {
+        int n = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (b64(c) >= 0) {
+                n++;
+            } else if (c != '=' && c != '\n' && c != '\r' && c != ' ') {
+                return null;
+            }
+        }
+        byte[] out = new byte[n * 3 / 4];
+        int acc = 0;
+        int bits = 0;
+        int o = 0;
+        for (int i = 0; i < s.length(); i++) {
+            int v = b64(s.charAt(i));
+            if (v < 0) {
+                continue;
+            }
+            acc = (acc << 6) | v;
+            bits += 6;
+            if (bits >= 8) {
+                bits -= 8;
+                if (o < out.length) {
+                    out[o++] = (byte) (acc >> bits);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** "kod=0\nIMG <base64>" -> rasm baytlari; rasm bo'lmasa null. */
+    public static byte[] imageFromPayload(String payload) {
+        int i = payload.indexOf("IMG ");
+        if (i < 0) {
+            return null;
+        }
+        return base64Decode(payload.substring(i + 4).trim());
+    }
+
+    // ---------------- oxirgi argumentlar (RMS uchun) ----------------
+
+    /** Hashtable{id -> arg} -> "id TAB arg" qatorlari. */
+    public static String encodeArgs(java.util.Hashtable t) {
+        StringBuffer sb = new StringBuffer();
+        java.util.Enumeration e = t.keys();
+        while (e.hasMoreElements()) {
+            String k = (String) e.nextElement();
+            String v = (String) t.get(k);
+            if (sb.length() > 0) {
+                sb.append('\n');
+            }
+            sb.append(k).append('\t').append(v.replace('\n', ' ').replace('\t', ' '));
+        }
+        return sb.toString();
+    }
+
+    public static java.util.Hashtable decodeArgs(String s) {
+        java.util.Hashtable t = new java.util.Hashtable();
+        Vector ls = split(s, '\n');
+        for (int i = 0; i < ls.size(); i++) {
+            String line = (String) ls.elementAt(i);
+            int tab = line.indexOf('\t');
+            if (tab > 0) {
+                t.put(line.substring(0, tab), line.substring(tab + 1));
+            }
+        }
+        return t;
     }
 }

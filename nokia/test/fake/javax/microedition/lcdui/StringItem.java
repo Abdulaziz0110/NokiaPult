@@ -1,1 +1,1 @@
-package javax.microedition.lcdui; import java.util.Vector; public class StringItem extends Item { public String text; public StringItem(String l,String t){text=t;} public void setText(String t){text=t;} public String getText(){return text;} }
+package javax.microedition.lcdui; import java.util.Vector; public class StringItem extends Item { public String text; public String label; public StringItem(String l,String t){label=l; text=t;} public void setText(String t){text=t;} public String getText(){return text;} }

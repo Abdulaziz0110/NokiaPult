@@ -132,4 +132,34 @@
     <string name="card_taxi_title">Taksi manzillari (Yandex Go)</string>
     <string name="field_taxi">Har qatorda: nom=kenglik,uzunlik</string>
     <string name="field_taxi_hint">Masalan: uy=40.3864,71.7864. Koordinatani Yandex Kartada joyni bosib turib nusxalang. Nokia dan: Taksi chaqirish &gt; uy</string>
+    <string name="taxi_status_head">Taksi holati:</string>
+    <string name="taxi_status_none">Muhim ma\'lumot topilmadi, ekran:</string>
+    <string name="img_err_failed">ekran rasmini olib bo\'lmadi (ekran yoniqmi?)</string>
+    <string name="notif_err_full_only">xabarlarni o\'qish faqat PultKoprik-Full versiyasida</string>
+    <string name="notif_err_disabled">Bildirishnomalarga ruxsat yo\'q: PultKoprik &gt; Bildirishnomalarga ruxsat &gt; PultKoprik ni yoqing</string>
+    <string name="notif_empty">Yangi xabar yo\'q</string>
+    <string name="notif_header">Xabarlar (%1$d):</string>
+    <string name="notif_err_index_arg">xabar raqamini yozing (masalan: 1)</string>
+    <string name="notif_err_gone">%1$d-xabar topilmadi - avval Kelgan xabarlar ni yangilang</string>
+    <string name="notif_err_cannot_open">bu xabarni ochib bo\'lmaydi</string>
+    <string name="notif_opened">Redmi da ochildi: %1$s</string>
+    <string name="notif_err_reply_arg">format: raqam matn (masalan: 1 Salom, hozir kelaman)</string>
+    <string name="notif_err_no_reply">%1$s bu xabarga javob yozishga ruxsat bermaydi</string>
+    <string name="notif_replied">Javob yuborildi: %1$s, %2$s</string>
+    <string name="log_termux_need_manual">Server ishlamayapti: Termux ni oching (Full versiyada o\'zi ochadi)</string>
+    <string name="log_termux_not_installed">Termux topilmadi</string>
+    <string name="log_termux_opening">Server o\'chiq edi - Termux ochildi</string>
+    <string name="log_termux_server_ok">Server ishga tushdi</string>
+    <string name="log_termux_server_down">Server hali javob bermayapti - Termux ni tekshiring</string>
+    <string name="msg_no_termux">Termux o\'rnatilmagan</string>
+    <string name="card_auto_title">Avtomatik ishga tushish</string>
+    <string name="auto_start_switch">Telefon yonganda ko\'prik o\'zi yonsin</string>
+    <string name="auto_termux_switch">Server o\'chiq bo\'lsa Termux ni o\'zi ochsin</string>
+    <string name="auto_hint">Xiaomi/Redmi: Sozlamalar &gt; Ilovalar &gt; PultKoprik &gt; Avtozapusk ni yoqing va Batareya = Cheklovsiz qiling. Termux ochilganda server o\'zi yonadi.</string>
+    <string name="btn_open_termux">Termux ni ochish (serverni yoqish)</string>
+    <string name="card_notif_title">Xabarlar (Telegram, Instagram, SMS...)</string>
+    <string name="notif_on">Yoqilgan - Nokia xabarlarni o\'qiy va javob yoza oladi</string>
+    <string name="notif_off">O\'chiq - pastdagi tugma orqali ruxsat bering</string>
+    <string name="notif_hint">Bildirishnomalarga kirish &gt; PultKoprik &gt; yoqing. Cheklangan sozlama chiqsa: Ilova haqida &gt; uch nuqta &gt; Cheklangan sozlamalarga ruxsat.</string>
+    <string name="btn_open_notif_access">Bildirishnomalarga ruxsat</string>
 </resources>

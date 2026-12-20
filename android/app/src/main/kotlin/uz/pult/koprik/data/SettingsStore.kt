@@ -13,6 +13,8 @@ data class AppSettings(
     val smsEnabled: Boolean = false,
     val lastCounter: Long = 0L,
     val taxiPlaces: String = "",
+    val autoStart: Boolean = true,
+    val autoTermux: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_URL = "http://127.0.0.1:8080"
@@ -32,6 +34,8 @@ class SettingsStore(context: Context) {
         smsEnabled = prefs.getBoolean(K_SMS, false),
         lastCounter = prefs.getLong(K_COUNTER, 0L),
         taxiPlaces = prefs.getString(K_TAXI, null) ?: "",
+        autoStart = prefs.getBoolean(K_AUTOSTART, true),
+        autoTermux = prefs.getBoolean(K_AUTOTERMUX, true),
     )
 
     fun load(): AppSettings = state.value
@@ -43,6 +47,18 @@ class SettingsStore(context: Context) {
             .putString(K_PIN, pin.trim())
             .putString(K_PHONES, allowedPhones.trim())
             .apply()
+        state.value = read()
+    }
+
+    @Synchronized
+    fun setAutoStart(on: Boolean) {
+        prefs.edit().putBoolean(K_AUTOSTART, on).apply()
+        state.value = read()
+    }
+
+    @Synchronized
+    fun setAutoTermux(on: Boolean) {
+        prefs.edit().putBoolean(K_AUTOTERMUX, on).apply()
         state.value = read()
     }
 
@@ -82,6 +98,8 @@ class SettingsStore(context: Context) {
         private const val K_SMS = "sms"
         private const val K_COUNTER = "counter"
         private const val K_TAXI = "taxi_places"
+        private const val K_AUTOSTART = "autostart"
+        private const val K_AUTOTERMUX = "autotermux"
 
         fun normalizeUrl(raw: String): String {
             var s = raw.trim().trimEnd('/')
