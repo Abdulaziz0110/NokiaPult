@@ -4,7 +4,8 @@
 set -e
 cd "$(dirname "$0")"
 PROGUARD_JAR="${PROGUARD_JAR:-../../tools/proguard-7.6.1/lib/proguard.jar}"
-VER="1.3.0"
+VER="1.3.1"
+PULT_URL="${PULT_URL:-graceful-fragment-deeply.ngrok-free.dev}"
 B=build
 rm -rf "$B" dist
 mkdir -p "$B/stubs" "$B/classes" "$B/jar" dist
@@ -33,6 +34,7 @@ MIDlet-Name: NokiaPult
 MIDlet-Vendor: NokiaPult
 MIDlet-Version: $VER
 MIDlet-Icon: /icon.png
+Pult-Url: $PULT_URL
 MicroEdition-Configuration: CLDC-1.1
 MicroEdition-Profile: MIDP-2.0
 EOF
@@ -48,6 +50,7 @@ MIDlet-Name: NokiaPult
 MIDlet-Vendor: NokiaPult
 MIDlet-Version: $VER
 MIDlet-Icon: /icon.png
+Pult-Url: $PULT_URL
 MicroEdition-Configuration: CLDC-1.1
 MicroEdition-Profile: MIDP-2.0
 EOF

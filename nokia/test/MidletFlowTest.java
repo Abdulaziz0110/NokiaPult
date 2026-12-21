@@ -84,6 +84,7 @@ public class MidletFlowTest {
         final String base = "127.0.0.1:" + port + "/";
 
         System.out.println("-- Kirish ekrani va sozlash");
+        MIDlet.url = "standart.example.uz";
         PultMIDlet m = new PultMIDlet();
         m._start();
         check("avval kirish ekrani (Canvas)", D.current instanceof Canvas);
@@ -91,6 +92,8 @@ public class MidletFlowTest {
         check("kirish ekrani chizildi (logo res/logo.png)", true);
         waitFor("keyin Sozlamalar", () -> "Sozlamalar".equals(title(D.current)));
         Form s = (Form) D.current;
+        check("JAR dagi standart manzil oldindan yozilgan", "standart.example.uz".equals(url(s).getString()));
+        url(s).setString("");
         check("3 ta rejim", mode(s).size() == 3 && mode(s).getSelectedIndex() == 0);
 
         D.lastAlert = null;

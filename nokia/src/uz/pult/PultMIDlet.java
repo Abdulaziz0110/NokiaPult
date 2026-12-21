@@ -384,7 +384,12 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
 
     private void showSettings() {
         cgMode.setSelectedIndex(mode, true);
-        tfUrl.setString(baseUrl == null ? "" : baseUrl);
+        String shown = baseUrl;
+        if (shown == null) {
+            // JAR ichidagi standart manzil (faqat domen, PIN emas): qayta o'rnatilganda qayta yozmaslik uchun
+            shown = getAppProperty("Pult-Url");
+        }
+        tfUrl.setString(shown == null ? "" : shown);
         tfPin.setString(pin);
         siBt.setText(btAddr.length() == 0 ? "tanlanmagan" : btName);
         tfSms.setString(smsNumber);
