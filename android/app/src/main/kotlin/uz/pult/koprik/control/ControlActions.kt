@@ -1,5 +1,6 @@
 package uz.pult.koprik.control
 
+import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.app.ActivityOptions
 import android.app.PendingIntent
@@ -8,10 +9,18 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Point
+import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.view.Display
+import androidx.core.content.ContextCompat
+import uz.pult.engine.CameraRequest
+import uz.pult.engine.Crop
+import uz.pult.engine.LiveOp
+import uz.pult.engine.LiveView
 import uz.pult.engine.LocalApi
 import uz.pult.engine.Notifs
 import uz.pult.engine.PhoneAction
@@ -23,8 +32,10 @@ import uz.pult.koprik.BuildConfig
 import uz.pult.koprik.R
 import uz.pult.koprik.data.SettingsStore
 import uz.pult.koprik.notif.NotifStore
-import java.util.Base64
+import uz.pult.koprik.probe.ProbeBus
 import java.util.TimeZone
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /** Ekran boshqaruvi va Yandex Go taksi amallari. Fon oqimida chaqiriladi. */
 class ControlActions(context: Context, private val settings: SettingsStore) {
@@ -39,7 +50,11 @@ class ControlActions(context: Context, private val settings: SettingsStore) {
             PhoneAction.TAXI_PLACES -> return LocalApi.ok(
                 Taxi.parsePlaces(settings.load().taxiPlaces).joinToString("\n") { it.name }
             )
-            PhoneAction.NOTIF_LIST -> return notifList()
+            PhoneAction.NOTIF_LIST -> return notifList(peek = value.trim() == "peek")
+            PhoneAction.NOTIF_GET -> return notifGet(value)
+            PhoneAction.NOTIF_NEW -> return notifNew(value)
+            PhoneAction.CAMERA -> return camera(value)
+            PhoneAction.LOCATION -> return location()
             PhoneAction.NOTIF_OPEN -> return notifOpen(value)
             PhoneAction.NOTIF_REPLY -> return notifReply(value)
             else -> Unit
@@ -73,6 +88,7 @@ class ControlActions(context: Context, private val settings: SettingsStore) {
             PhoneAction.TAXI_CONFIRM -> taxiConfirm(c)
             PhoneAction.TAXI_STATUS -> taxiStatus(c)
             PhoneAction.SCREEN_IMAGE -> screenImage(c)
+            PhoneAction.LIVE -> live(c, value)
             else -> LocalApi.err(ctx.getString(R.string.api_err_action))
         }
     }
@@ -275,9 +291,100 @@ class ControlActions(context: Context, private val settings: SettingsStore) {
 
     private fun screenImage(c: ScreenControl): String {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return LocalApi.err(ctx.getString(R.string.ctl_err_old_android))
-        val jpg = c.screenshotJpeg(IMG_W, IMG_H, IMG_QUALITY)
-            ?: return LocalApi.err(ctx.getString(R.string.img_err_failed))
-        return LocalApi.ok("IMG " + Base64.getEncoder().encodeToString(jpg))
+        val bmp = c.screenshot() ?: return LocalApi.err(ctx.getString(R.string.img_err_failed))
+        val b64 = Jpeg.base64(bmp, Crop(0, 0, bmp.width, bmp.height), IMG_W, IMG_H)
+        bmp.recycle()
+        return LocalApi.ok("IMG $b64")
+    }
+
+    // ---------------- jonli pult ----------------
+
+    /** Ekranning haqiqiy o'lchami (panellar bilan, joriy burilishda) - skrinshot bilan bir xil. */
+    @Suppress("DEPRECATION")
+    private fun screenSize(): Pair<Int, Int> {
+        val p = Point()
+        ctx.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).getRealSize(p)
+        return p.x to p.y
+    }
+
+    /** Amalni bajaradi va ekranning so'ralgan qismini rasm qilib qaytaradi (bitta so'rovda). */
+    private fun live(c: ScreenControl, value: String): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return LocalApi.err(ctx.getString(R.string.ctl_err_old_android))
+        val r = LiveView.parse(value) ?: return LocalApi.err(ctx.getString(R.string.live_err_arg))
+        val power = ctx.getSystemService(PowerManager::class.java)
+        if (r.op == LiveOp.WAKE) {
+            wake()
+            pause(600)
+        } else if (!power.isInteractive) {
+            return LocalApi.err(ctx.getString(R.string.live_err_screen_off))
+        }
+        if (r.op == LiveOp.TAP || r.op == LiveOp.LONG) {
+            val (sw, sh) = screenSize()
+            val (x, y) = LiveView.point(r, sw, sh)
+            val done = if (r.op == LiveOp.TAP) c.tap(x, y) else c.longPress(x, y)
+            if (!done) return LocalApi.err(ctx.getString(R.string.ctl_err_tap_failed))
+            pause(700)
+        } else {
+            val done = when (r.op) {
+                LiveOp.SWIPE -> r.swipe?.let { c.swipe(it) } ?: false
+                LiveOp.BACK -> c.global(AccessibilityService.GLOBAL_ACTION_BACK)
+                LiveOp.HOME -> c.global(AccessibilityService.GLOBAL_ACTION_HOME)
+                LiveOp.RECENTS -> c.global(AccessibilityService.GLOBAL_ACTION_RECENTS)
+                else -> true
+            }
+            if (!done) return LocalApi.err(ctx.getString(R.string.ctl_err_gesture))
+            if (r.op != LiveOp.LOOK && r.op != LiveOp.WAKE) pause(700)
+        }
+        val bmp = c.screenshot() ?: return LocalApi.err(ctx.getString(R.string.img_err_failed))
+        val w = bmp.width
+        val h = bmp.height
+        val b64 = Jpeg.base64(bmp, LiveView.crop(r, w, h), r.maxW, r.maxH)
+        bmp.recycle()
+        return LocalApi.ok(LiveView.response(w, h, b64))
+    }
+
+    // ---------------- kamera va joylashuv ----------------
+
+    private fun granted(permission: String): Boolean =
+        ContextCompat.checkSelfPermission(ctx, permission) == PackageManager.PERMISSION_GRANTED
+
+    private fun probe(extras: Bundle, timeoutSec: Long): String {
+        val c = ControlBridge.control ?: return LocalApi.err(ctx.getString(R.string.ctl_err_disabled))
+        val f = ProbeBus.begin() ?: return LocalApi.err(ctx.getString(R.string.probe_err_busy))
+        try {
+            wake()
+            val intent = Intent().setClassName(ctx, ProbeBus.ACTIVITY)
+                .putExtras(extras)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            if (!c.launch(intent)) return LocalApi.err(ctx.getString(R.string.probe_err_launch))
+            val r = f.get(timeoutSec, TimeUnit.SECONDS)
+            return if (r.ok) LocalApi.ok(r.text) else LocalApi.err(r.text)
+        } catch (e: TimeoutException) {
+            return LocalApi.err(ctx.getString(R.string.probe_err_timeout))
+        } finally {
+            ProbeBus.end(f)
+        }
+    }
+
+    private fun camera(value: String): String {
+        if (!BuildConfig.CONTROL_ENABLED) return LocalApi.err(ctx.getString(R.string.probe_err_full_only))
+        val r = CameraRequest.parse(value) ?: return LocalApi.err(ctx.getString(R.string.cam_err_arg))
+        if (!granted(Manifest.permission.CAMERA)) return LocalApi.err(ctx.getString(R.string.probe_err_permission))
+        val extras = Bundle().apply {
+            putString(ProbeBus.EXTRA_KIND, ProbeBus.KIND_CAMERA)
+            putBoolean(ProbeBus.EXTRA_FRONT, r.front)
+            putInt(ProbeBus.EXTRA_MAX_W, r.maxW)
+            putInt(ProbeBus.EXTRA_MAX_H, r.maxH)
+        }
+        return probe(extras, CAMERA_WAIT_S)
+    }
+
+    private fun location(): String {
+        if (!BuildConfig.CONTROL_ENABLED) return LocalApi.err(ctx.getString(R.string.probe_err_full_only))
+        if (!granted(Manifest.permission.ACCESS_COARSE_LOCATION)) {
+            return LocalApi.err(ctx.getString(R.string.probe_err_permission))
+        }
+        return probe(Bundle().apply { putString(ProbeBus.EXTRA_KIND, ProbeBus.KIND_LOCATION) }, LOCATION_WAIT_S)
     }
 
     // ---------------- bildirishnomalar ----------------
@@ -288,13 +395,29 @@ class ControlActions(context: Context, private val settings: SettingsStore) {
         return null
     }
 
-    private fun notifList(): String {
+    /** Bitta xabarning to'liq matni (Nokia dagi oxirgi ro'yxat raqami bo'yicha). */
+    private fun notifGet(value: String): String {
+        notifUnavailable()?.let { return it }
+        val n = Notifs.parseIndex(value) ?: return LocalApi.err(ctx.getString(R.string.notif_err_index_arg))
+        val (item, _) = pickNotif(n) ?: return LocalApi.err(ctx.getString(R.string.notif_err_gone, n))
+        return LocalApi.ok(Notifs.formatFull(item, offset()))
+    }
+
+    private fun notifNew(value: String): String {
+        notifUnavailable()?.let { return it }
+        val (seq, items) = NotifStore.newSince(value.trim().toLongOrNull() ?: 0L)
+        return LocalApi.ok(Notifs.formatNew(seq, items))
+    }
+
+    private fun offset(): Long = TimeZone.getDefault().getOffset(System.currentTimeMillis()).toLong()
+
+    /** peek - Nokia dagi raqamlashni o'zgartirmasdan o'qish (AI xulosasi uchun). */
+    private fun notifList(peek: Boolean): String {
         notifUnavailable()?.let { return it }
         val items = NotifStore.snapshot().take(Notifs.MAX_SHOW)
-        NotifStore.lastShown = items.map { it.key }
+        if (!peek) NotifStore.lastShown = items.map { it.key }
         if (items.isEmpty()) return LocalApi.ok(ctx.getString(R.string.notif_empty))
-        val now = System.currentTimeMillis()
-        val text = Notifs.format(items, TimeZone.getDefault().getOffset(now).toLong())
+        val text = Notifs.format(items, offset())
         return LocalApi.ok(ctx.getString(R.string.notif_header, items.size) + "\n" + text)
     }
 
@@ -362,6 +485,7 @@ class ControlActions(context: Context, private val settings: SettingsStore) {
         private const val CONFIRM_WINDOW_MS = 5 * 60_000L
         private const val IMG_W = 240
         private const val IMG_H = 300
-        private const val IMG_QUALITY = 55
+        private const val CAMERA_WAIT_S = 20L
+        private const val LOCATION_WAIT_S = 32L
     }
 }

@@ -32,7 +32,7 @@ class LocalApiTest {
         assertEquals(LocalParse.BadRequest, LocalApi.parse("POST /act HTTP/1.1"))
         assertEquals(LocalParse.BadRequest, LocalApi.parse("GET /act?v=%ZZ HTTP/1.1"))
         assertEquals(LocalParse.BadRequest, LocalApi.parse("GET /act?v=%4 HTTP/1.1"))
-        assertEquals(LocalParse.BadRequest, LocalApi.parse("GET /act?v=" + "x".repeat(201) + " HTTP/1.1"))
+        assertEquals(LocalParse.BadRequest, LocalApi.parse("GET /act?v=" + "x".repeat(401) + " HTTP/1.1"))
         assertEquals(LocalParse.BadRequest, LocalApi.parse(""))
     }
 

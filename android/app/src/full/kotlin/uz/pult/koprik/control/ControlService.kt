@@ -12,13 +12,15 @@ import android.os.Bundle
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.annotation.RequiresApi
 import uz.pult.engine.ScreenItem
 import uz.pult.engine.ScreenModel
 import uz.pult.engine.SwipeDir
-import java.io.ByteArrayOutputStream
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 /**
  * Ekranni boshqarish xizmati (Sozlamalar > Maxsus imkoniyatlar > PultKoprik).
@@ -148,6 +150,12 @@ class ControlService : AccessibilityService(), ScreenControl {
         return dispatch(p, 60)
     }
 
+    override fun longPress(x: Int, y: Int): Boolean {
+        val p = Path()
+        p.moveTo(x.toFloat(), y.toFloat())
+        return dispatch(p, 800)
+    }
+
     override fun swipe(dir: SwipeDir): Boolean {
         val m = resources.displayMetrics
         val w = m.widthPixels.toFloat()
@@ -193,41 +201,41 @@ class ControlService : AccessibilityService(), ScreenControl {
         false
     }
 
-    override fun screenshotJpeg(maxW: Int, maxH: Int, quality: Int): ByteArray? {
+    override fun screenshot(): Bitmap? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
-        val latch = CountDownLatch(1)
-        var bmp: Bitmap? = null
+        // Android ketma-ket suratlar orasida ~0.3 s talab qiladi - rad etilsa bir marta qaytaramiz
+        return captureOnce() ?: run {
+            Thread.sleep(450)
+            captureOnce()
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun captureOnce(): Bitmap? {
+        val result = CompletableFuture<Bitmap?>()
         val exec = Executors.newSingleThreadExecutor()
         try {
             takeScreenshot(Display.DEFAULT_DISPLAY, exec, object : TakeScreenshotCallback {
-                override fun onSuccess(result: ScreenshotResult) {
-                    val hw = result.hardwareBuffer
-                    try {
-                        bmp = Bitmap.wrapHardwareBuffer(hw, result.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false)
+                override fun onSuccess(screenshot: ScreenshotResult) {
+                    val hw = screenshot.hardwareBuffer
+                    val bmp = try {
+                        Bitmap.wrapHardwareBuffer(hw, screenshot.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false)
                     } finally {
                         hw.close()
                     }
-                    latch.countDown()
+                    result.complete(bmp)
                 }
 
                 override fun onFailure(errorCode: Int) {
-                    latch.countDown()
+                    result.complete(null)
                 }
             })
-            latch.await(5, TimeUnit.SECONDS)
+            return result.get(5, TimeUnit.SECONDS)
+        } catch (e: TimeoutException) {
+            return null
         } finally {
             exec.shutdown()
         }
-        val src = bmp ?: return null
-        val scale = minOf(maxW.toFloat() / src.width, maxH.toFloat() / src.height, 1f)
-        val w = (src.width * scale).toInt().coerceAtLeast(1)
-        val h = (src.height * scale).toInt().coerceAtLeast(1)
-        val small = Bitmap.createScaledBitmap(src, w, h, true)
-        val out = ByteArrayOutputStream()
-        small.compress(Bitmap.CompressFormat.JPEG, quality, out)
-        if (small !== src) small.recycle()
-        src.recycle()
-        return out.toByteArray()
     }
 
     companion object {

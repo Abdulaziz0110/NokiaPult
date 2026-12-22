@@ -1,6 +1,7 @@
 package uz.pult.koprik.control
 
 import android.content.Intent
+import android.graphics.Bitmap
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +21,9 @@ interface ScreenControl {
 
     fun tap(x: Int, y: Int): Boolean
 
+    /** Uzoq bosish. */
+    fun longPress(x: Int, y: Int): Boolean
+
     fun swipe(dir: SwipeDir): Boolean
 
     /** Fokusdagi (yoki birinchi) matn maydoniga yozish. */
@@ -31,8 +35,8 @@ interface ScreenControl {
     /** Xizmat konteksti orqali ilova ochish (fon cheklovlarisiz). */
     fun launch(intent: Intent): Boolean
 
-    /** Ekran rasmi JPEG (maxW x maxH ga sig'diriladi). Android 11 dan past yoki xatoda null. */
-    fun screenshotJpeg(maxW: Int, maxH: Int, quality: Int): ByteArray?
+    /** Ekran rasmi (to'liq o'lchamda). Android 11 dan past yoki xatoda null. */
+    fun screenshot(): Bitmap?
 }
 
 object ControlBridge {

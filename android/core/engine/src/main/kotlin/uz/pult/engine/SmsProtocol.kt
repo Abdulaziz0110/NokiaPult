@@ -64,7 +64,10 @@ object SmsProtocol {
      */
     fun reply(cmd: String, body: String, okEmpty: String, errorPrefix: String, maxLen: Int = 300): String {
         val text = if (PultProtocol.isOk(body)) {
-            PultProtocol.payload(body).ifBlank { okEmpty }
+            // rasm (IMG base64) SMS ga sig'maydi - tashlab yuboriladi
+            PultProtocol.payload(body).lines()
+                .filterNot { it.startsWith("IMG ") || it.startsWith("SCR ") }
+                .joinToString("\n").ifBlank { okEmpty }
         } else {
             errorPrefix + PultProtocol.errorText(body)
         }

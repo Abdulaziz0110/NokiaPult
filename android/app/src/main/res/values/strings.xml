@@ -162,4 +162,18 @@
     <string name="notif_off">O\'chiq - pastdagi tugma orqali ruxsat bering</string>
     <string name="notif_hint">Bildirishnomalarga kirish &gt; PultKoprik &gt; yoqing. Cheklangan sozlama chiqsa: Ilova haqida &gt; uch nuqta &gt; Cheklangan sozlamalarga ruxsat.</string>
     <string name="btn_open_notif_access">Bildirishnomalarga ruxsat</string>
+    <string name="live_err_arg">jonli pult so\'rovi noto\'g\'ri</string>
+    <string name="live_err_screen_off">Redmi ekrani o\'chiq. 1 tugmasi bilan yoqing</string>
+    <string name="music_err_arg">musiqa amali: info, toggle, next, prev, up, down</string>
+    <string name="cam_err_arg">kamera: orqa yoki old</string>
+    <string name="probe_err_full_only">bu funksiya faqat PultKoprik-Full versiyasida</string>
+    <string name="probe_err_permission">Ruxsat yo\'q: PultKoprik &gt; Kamera va joylashuv &gt; Ruxsat berish</string>
+    <string name="probe_err_busy">oldingi so\'rov hali tugamadi</string>
+    <string name="probe_err_launch">oynani ochib bo\'lmadi</string>
+    <string name="probe_err_timeout">Redmi javob bermadi. Xiaomi: PultKoprik &gt; Boshqa ruxsatlar &gt; Fonda oyna ochish va Qulf ekranida ko\'rsatish ni yoqing</string>
+    <string name="card_probe_title">Kamera va joylashuv</string>
+    <string name="probe_on">Ruxsat berilgan</string>
+    <string name="probe_off">Ruxsat berilmagan</string>
+    <string name="probe_hint">Nokia dan Kamera yoki Telefon qayerda buyrug\'i kelganda Redmi ekranida qisqa oyna ochiladi, keyin o\'zi yopiladi. Rasm Redmi da saqlanmaydi. Ochilmasa: Boshqa ruxsatlar &gt; Fonda oyna ochish va Qulf ekranida ko\'rsatish ni yoqing.</string>
+    <string name="btn_probe_grant">Ruxsat berish</string>
 </resources>

@@ -8,62 +8,74 @@
     "info": {
       "title": "Telefon haqida",
       "koprik": "info",
-      "group": "Telefon"
+      "group": "Telefon",
+      "agent": true
     },
     "batareya": {
       "title": "Batareya",
       "koprik": "battery",
-      "group": "Telefon"
+      "group": "Telefon",
+      "agent": true
     },
     "fonar_on": {
       "title": "Fonar yoq",
       "koprik": "torch_on",
-      "group": "Telefon"
+      "group": "Telefon",
+      "agent": true
     },
     "fonar_off": {
       "title": "Fonar o'chir",
       "koprik": "torch_off",
-      "group": "Telefon"
+      "group": "Telefon",
+      "agent": true
     },
     "topish": {
       "title": "Telefonni topish (jiring)",
       "koprik": "ring",
-      "group": "Telefon"
+      "group": "Telefon",
+      "agent": true
     },
     "topish_stop": {
       "title": "Jiringni to'xtat",
       "koprik": "ring_stop",
-      "group": "Telefon"
+      "group": "Telefon",
+      "agent": true
     },
     "tebran": {
       "title": "Tebranish",
       "koprik": "vibrate",
-      "group": "Telefon"
+      "group": "Telefon",
+      "agent": true
     },
     "ekran_yoq": {
       "title": "Ekranni yoqish",
       "koprik": "wake",
-      "group": "Telefon"
+      "group": "Telefon",
+      "agent": true
     },
     "qulflash": {
       "title": "Ekranni qulflash",
       "koprik": "lock",
-      "group": "Telefon"
+      "group": "Telefon",
+      "agent": true
     },
     "skrinshot": {
       "title": "Skrinshot olish",
       "koprik": "screenshot",
-      "group": "Telefon"
+      "group": "Telefon",
+      "agent": true
     },
     "ovoz_up": {
       "title": "Ovoz +",
       "koprik": "volume_up",
-      "group": "Ovoz va musiqa"
+      "group": "Ovoz va musiqa",
+      "agent": true
     },
     "ovoz_down": {
       "title": "Ovoz -",
       "koprik": "volume_down",
-      "group": "Ovoz va musiqa"
+      "group": "Ovoz va musiqa",
+      "agent": true
     },
     "ovoz_foiz": {
       "title": "Ovoz darajasi",
@@ -76,27 +88,32 @@
         "50",
         "75",
         "100"
-      ]
+      ],
+      "agent": true
     },
     "ovoz_jim": {
       "title": "Ovozsiz / qaytarish",
       "koprik": "mute",
-      "group": "Ovoz va musiqa"
+      "group": "Ovoz va musiqa",
+      "agent": true
     },
     "musiqa": {
       "title": "Musiqa: pauza / davom",
       "koprik": "media_play_pause",
-      "group": "Ovoz va musiqa"
+      "group": "Ovoz va musiqa",
+      "agent": true
     },
     "keyingi": {
       "title": "Musiqa: keyingi",
       "koprik": "media_next",
-      "group": "Ovoz va musiqa"
+      "group": "Ovoz va musiqa",
+      "agent": true
     },
     "oldingi": {
       "title": "Musiqa: oldingi",
       "koprik": "media_prev",
-      "group": "Ovoz va musiqa"
+      "group": "Ovoz va musiqa",
+      "agent": true
     },
     "gapir": {
       "title": "Ovoz bilan o'qish",
@@ -107,7 +124,8 @@
         "Salom",
         "Men yetib keldim",
         "Eshikni oching"
-      ]
+      ],
+      "agent": true
     },
     "ekran": {
       "title": "Ekranni o'qish",
@@ -158,7 +176,8 @@
     "uy": {
       "title": "Bosh ekran",
       "koprik": "home",
-      "group": "Ekran"
+      "group": "Ekran",
+      "agent": true
     },
     "oxirgi": {
       "title": "Oxirgi ilovalar",
@@ -188,7 +207,8 @@
         "Yandex Go",
         "WhatsApp",
         "Chrome"
-      ]
+      ],
+      "agent": true
     },
     "ilovalar": {
       "title": "Ilovalar ro'yxati",
@@ -216,7 +236,8 @@
       "title": "Redmi ga eslatma yuborish",
       "koprik": "notify",
       "group": "Xabarlar",
-      "arg": true
+      "arg": true,
+      "agent": true
     },
     "taksi": {
       "title": "Taksi chaqirish",
@@ -224,7 +245,8 @@
       "group": "Taksi",
       "arg": true,
       "timeout": 45,
-      "variants_from": "taxi_places"
+      "variants_from": "taxi_places",
+      "agent": true
     },
     "taksi_tasdiq": {
       "title": "Taksi tasdiqlash (BUYURTMA!)",
@@ -236,7 +258,8 @@
       "title": "Taksi holati",
       "koprik": "taxi_status",
       "group": "Taksi",
-      "timeout": 20
+      "timeout": 20,
+      "agent": true
     },
     "ai": {
       "title": "AI ga savol",
@@ -249,6 +272,268 @@
       "title": "AI: yangi suhbat",
       "ai": "reset",
       "group": "AI yordamchi"
+    },
+    "aqlli": {
+      "title": "Aqlli buyruq (oddiy gap)",
+      "ai": "agent",
+      "group": "AI yordamchi",
+      "arg": true,
+      "variants": [
+        "Fonarni yoq va ovozni 30 qil",
+        "10 daqiqadan keyin choyni eslat",
+        "Bugun ob-havo qanday"
+      ]
+    },
+    "koz_ekran": {
+      "title": "AI ko'z: ekranda nima bor",
+      "ai": "eye_screen",
+      "group": "AI yordamchi"
+    },
+    "xulosa": {
+      "title": "AI: xabarlar xulosasi",
+      "ai": "inbox",
+      "group": "AI yordamchi"
+    },
+    "tarjima_en": {
+      "title": "Tarjima: inglizcha",
+      "ai": "prompt",
+      "group": "AI yordamchi",
+      "arg": true,
+      "prompt": "Quyidagi matnni ingliz tiliga tarjima qil. Faqat tarjimani yoz: {arg}"
+    },
+    "tarjima_ru": {
+      "title": "Tarjima: ruscha",
+      "ai": "prompt",
+      "group": "AI yordamchi",
+      "arg": true,
+      "prompt": "Quyidagi matnni rus tiliga tarjima qil. Faqat tarjimani yoz, kirill bo'lmagan o'qilishini ham keyingi qatorda ber: {arg}"
+    },
+    "tarjima_uz": {
+      "title": "Tarjima: o'zbekcha",
+      "ai": "prompt",
+      "group": "AI yordamchi",
+      "arg": true,
+      "prompt": "Quyidagi matnni o'zbek tiliga (lotin) tarjima qil. Faqat tarjimani yoz: {arg}"
+    },
+    "kamera": {
+      "title": "Kamera: rasmga olish",
+      "koprik": "camera",
+      "group": "Kamera va joy",
+      "arg": true,
+      "timeout": 30,
+      "variants": [
+        "orqa",
+        "old"
+      ]
+    },
+    "koz_kamera": {
+      "title": "AI ko'z: kamerada nima bor",
+      "ai": "eye_camera",
+      "group": "Kamera va joy"
+    },
+    "qayerda": {
+      "title": "Telefon qayerda",
+      "tool": "where",
+      "group": "Kamera va joy",
+      "agent": true
+    },
+    "ob_havo": {
+      "title": "Ob-havo",
+      "tool": "weather",
+      "group": "Internet",
+      "arg": true,
+      "agent": true,
+      "variants": [
+        "Farg'ona",
+        "Toshkent",
+        "Andijon",
+        "Namangan",
+        "Qo'qon",
+        "Samarqand",
+        "Buxoro"
+      ]
+    },
+    "valyuta": {
+      "title": "Valyuta kursi",
+      "tool": "currency",
+      "group": "Internet",
+      "agent": true
+    },
+    "ayirbosh": {
+      "title": "Pul hisoblash (100 usd)",
+      "tool": "currency",
+      "group": "Internet",
+      "arg": true,
+      "agent": true,
+      "variants": [
+        "1 usd",
+        "100 usd",
+        "1000 rub",
+        "1000000 som usd"
+      ]
+    },
+    "yangilik": {
+      "title": "Yangiliklar",
+      "tool": "news",
+      "group": "Internet",
+      "agent": true
+    },
+    "wiki": {
+      "title": "Vikipediya",
+      "tool": "wiki",
+      "group": "Internet",
+      "arg": true,
+      "agent": true
+    },
+    "hisob": {
+      "title": "Kalkulyator (200+15%)",
+      "tool": "calc",
+      "group": "Internet",
+      "arg": true,
+      "agent": true
+    },
+    "eslat": {
+      "title": "Eslatma qo'yish",
+      "tool": "remind_add",
+      "group": "Eslatma va yozuv",
+      "arg": true,
+      "agent": true,
+      "variants": [
+        "5 Vaqt bo'ldi",
+        "10 Choy tayyor",
+        "30 Dam olish tugadi",
+        "1 soat Qo'ng'iroq qilish"
+      ]
+    },
+    "eslatmalar": {
+      "title": "Eslatmalar ro'yxati",
+      "tool": "remind_list",
+      "group": "Eslatma va yozuv",
+      "agent": true
+    },
+    "eslatma_ochir": {
+      "title": "Eslatmani o'chirish (raqam)",
+      "tool": "remind_del",
+      "group": "Eslatma va yozuv",
+      "arg": true
+    },
+    "yozuv": {
+      "title": "Yozib qo'yish",
+      "tool": "note_add",
+      "group": "Eslatma va yozuv",
+      "arg": true,
+      "agent": true
+    },
+    "yozuvlar": {
+      "title": "Yozuvlarim",
+      "tool": "note_list",
+      "group": "Eslatma va yozuv",
+      "agent": true
+    },
+    "yozuv_ochir": {
+      "title": "Yozuvni o'chirish (raqam)",
+      "tool": "note_del",
+      "group": "Eslatma va yozuv",
+      "arg": true
+    },
+    "rejim_uyqu": {
+      "title": "Uyqu rejimi",
+      "steps": [
+        [
+          "ovoz_foiz",
+          "0"
+        ],
+        [
+          "fonar_off",
+          ""
+        ],
+        [
+          "qulflash",
+          ""
+        ]
+      ],
+      "group": "Rejimlar",
+      "agent": true
+    },
+    "rejim_tong": {
+      "title": "Tong rejimi",
+      "steps": [
+        [
+          "ekran_yoq",
+          ""
+        ],
+        [
+          "ovoz_foiz",
+          "70"
+        ],
+        [
+          "gapir",
+          "Xayrli tong"
+        ]
+      ],
+      "group": "Rejimlar",
+      "agent": true
+    },
+    "rejim_musiqa": {
+      "title": "Musiqa rejimi",
+      "steps": [
+        [
+          "ovoz_foiz",
+          "60"
+        ],
+        [
+          "musiqa",
+          ""
+        ]
+      ],
+      "group": "Rejimlar",
+      "agent": true
+    },
+    "rejim_qidir": {
+      "title": "Telefonni qidirish (jiring + fonar)",
+      "steps": [
+        [
+          "fonar_on",
+          ""
+        ],
+        [
+          "topish",
+          ""
+        ]
+      ],
+      "group": "Rejimlar",
+      "agent": true
+    },
+    "jonli": {
+      "title": "Jonli pult",
+      "koprik": "live",
+      "group": "~",
+      "arg": true,
+      "timeout": 20
+    },
+    "musiqa_pult": {
+      "title": "Musiqa pulti",
+      "koprik": "music",
+      "group": "~",
+      "arg": true
+    },
+    "xabar_matn": {
+      "title": "Xabar matni",
+      "koprik": "notif_get",
+      "group": "~",
+      "arg": true
+    },
+    "ai_javob": {
+      "title": "AI javob taklifi",
+      "ai": "replies",
+      "group": "~",
+      "arg": true
+    },
+    "kuzat": {
+      "title": "Kuzatuv",
+      "tool": "watch",
+      "group": "~",
+      "arg": true
     },
     "termux": {
       "title": "Termux holati",

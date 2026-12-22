@@ -77,6 +77,15 @@ private fun btPermissions(): Array<String> {
 
 private val SMS_PERMISSIONS = arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.SEND_SMS)
 
+private val PROBE_PERMISSIONS = arrayOf(
+    Manifest.permission.CAMERA,
+    Manifest.permission.ACCESS_COARSE_LOCATION,
+    Manifest.permission.ACCESS_FINE_LOCATION,
+)
+
+/** Taxminiy joylashuv ham yetarli. */
+private val PROBE_REQUIRED = arrayOf(Manifest.permission.CAMERA, Manifest.permission.ACCESS_COARSE_LOCATION)
+
 private fun hasAll(context: Context, perms: Array<String>): Boolean =
     perms.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
 
@@ -118,6 +127,11 @@ fun MainScreen(vm: MainViewModel) {
         } else {
             scope.launch { snackbar.showSnackbar(msgDenied) }
         }
+    }
+    var probeOk by remember { mutableStateOf(hasAll(context, PROBE_REQUIRED)) }
+    val probeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        probeOk = hasAll(context, PROBE_REQUIRED)
+        if (!probeOk) scope.launch { snackbar.showSnackbar(msgDenied) }
     }
     val discoverLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
 
@@ -313,6 +327,24 @@ fun MainScreen(vm: MainViewModel) {
                                 )
                             )
                         }) { Text(stringResource(R.string.btn_open_app_info)) }
+                    }
+                }
+            }
+            if (BuildConfig.CONTROL_ENABLED) item(key = "probe") {
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.card_probe_title), style = MaterialTheme.typography.titleMedium)
+                        if (probeOk) {
+                            Text(stringResource(R.string.probe_on), color = MaterialTheme.colorScheme.primary)
+                        } else {
+                            Text(stringResource(R.string.probe_off), color = MaterialTheme.colorScheme.error)
+                        }
+                        Text(stringResource(R.string.probe_hint), style = MaterialTheme.typography.bodySmall)
+                        if (!probeOk) {
+                            Button(onClick = { probeLauncher.launch(PROBE_PERMISSIONS) }) {
+                                Text(stringResource(R.string.btn_probe_grant))
+                            }
+                        }
                     }
                 }
             }

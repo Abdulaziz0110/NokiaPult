@@ -15,7 +15,7 @@ class PultClient(private val baseUrl: () -> String) {
         val conn = URL(baseUrl() + path).openConnection() as HttpURLConnection
         try {
             conn.connectTimeout = 5_000
-            conn.readTimeout = 45_000
+            conn.readTimeout = 75_000
             conn.setRequestProperty("User-Agent", "PultKoprik/1.0")
             conn.setRequestProperty("ngrok-skip-browser-warning", "1")
             val code = conn.responseCode
@@ -48,6 +48,6 @@ class PultClient(private val baseUrl: () -> String) {
     }
 
     companion object {
-        private const val MAX_BODY = 64 * 1024
+        private const val MAX_BODY = 256 * 1024
     }
 }

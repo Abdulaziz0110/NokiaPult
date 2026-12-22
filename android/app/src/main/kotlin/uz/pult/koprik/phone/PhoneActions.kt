@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -13,8 +14,12 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.MediaMetadata
 import android.media.Ringtone
 import android.media.RingtoneManager
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
@@ -30,9 +35,12 @@ import android.view.KeyEvent
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import uz.pult.engine.LocalApi
+import uz.pult.engine.MusicInfo
+import uz.pult.engine.MusicOp
 import uz.pult.engine.PhoneAction
 import uz.pult.koprik.R
 import uz.pult.koprik.control.ControlActions
+import uz.pult.koprik.notif.NotifStore
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -68,6 +76,7 @@ class PhoneActions(context: Context, private val control: ControlActions) {
             PhoneAction.MEDIA_PLAY_PAUSE -> media(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, R.string.act_media_play_pause)
             PhoneAction.MEDIA_NEXT -> media(KeyEvent.KEYCODE_MEDIA_NEXT, R.string.act_media_next)
             PhoneAction.MEDIA_PREV -> media(KeyEvent.KEYCODE_MEDIA_PREVIOUS, R.string.act_media_prev)
+            PhoneAction.MUSIC -> music(value)
             PhoneAction.NOTIFY -> notify(value)
             PhoneAction.SAY -> say(value)
             else -> control.run(action, value)
@@ -191,9 +200,66 @@ class PhoneActions(context: Context, private val control: ControlActions) {
     }
 
     private fun media(keyCode: Int, label: Int): String {
+        mediaKey(keyCode)
+        return LocalApi.ok(ctx.getString(label))
+    }
+
+    // ---------------- musiqa pulti ----------------
+
+    /** Ijro etayotgan (yoki oxirgi) media sessiya. Bildirishnomalarga ruxsat kerak; bo'lmasa null. */
+    private fun session(): MediaController? {
+        if (!NotifStore.connected.value) return null
+        val msm = ctx.getSystemService(MediaSessionManager::class.java) ?: return null
+        val list = try {
+            msm.getActiveSessions(ComponentName(ctx, NOTIF_SERVICE))
+        } catch (e: SecurityException) {
+            return null
+        }
+        return list.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: list.firstOrNull()
+    }
+
+    private fun mediaKey(keyCode: Int) {
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
         audio.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
-        return LocalApi.ok(ctx.getString(label))
+    }
+
+    private fun appName(pkg: String): String = try {
+        ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (e: PackageManager.NameNotFoundException) {
+        pkg
+    }
+
+    private fun music(value: String): String {
+        val op = MusicInfo.parseOp(value) ?: return LocalApi.err(ctx.getString(R.string.music_err_arg))
+        val s = session()
+        val controls = s?.transportControls
+        when (op) {
+            MusicOp.INFO -> Unit
+            MusicOp.UP -> audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, 0)
+            MusicOp.DOWN -> audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, 0)
+            MusicOp.TOGGLE -> when {
+                controls == null -> mediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                s.playbackState?.state == PlaybackState.STATE_PLAYING -> controls.pause()
+                else -> controls.play()
+            }
+            MusicOp.NEXT -> if (controls == null) mediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) else controls.skipToNext()
+            MusicOp.PREV -> if (controls == null) mediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) else controls.skipToPrevious()
+        }
+        if (op == MusicOp.NEXT || op == MusicOp.PREV || op == MusicOp.TOGGLE) Thread.sleep(700)
+        val now = session()
+        val meta = now?.metadata
+        val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        return LocalApi.ok(
+            MusicInfo.format(
+                playing = now?.let { it.playbackState?.state == PlaybackState.STATE_PLAYING },
+                volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / max,
+                title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)
+                    ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE),
+                artist = meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)
+                    ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE),
+                app = now?.let { appName(it.packageName) },
+            )
+        )
     }
 
     @SuppressLint("MissingPermission")
@@ -253,6 +319,9 @@ class PhoneActions(context: Context, private val control: ControlActions) {
     companion object {
         private const val CHANNEL = "actions"
         private const val RING_MS = 30_000L
+
+        /** Full versiyadagi NotificationListener (bt versiyasida yo'q). */
+        private const val NOTIF_SERVICE = "uz.pult.koprik.notif.NotifService"
 
         @Volatile
         private var ringing: Ringtone? = null

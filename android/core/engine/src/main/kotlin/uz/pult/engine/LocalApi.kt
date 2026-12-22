@@ -49,7 +49,15 @@ enum class PhoneAction(val id: String, val needsValue: Boolean = false) {
     SCREEN_IMAGE("screen_image"),
     NOTIF_LIST("notif_list"),
     NOTIF_OPEN("notif_open", needsValue = true),
-    NOTIF_REPLY("notif_reply", needsValue = true);
+    NOTIF_REPLY("notif_reply", needsValue = true),
+    NOTIF_GET("notif_get", needsValue = true),
+    NOTIF_NEW("notif_new"),
+
+    // Jonli pult (rasm + bosish), musiqa, kamera, joylashuv
+    LIVE("live", needsValue = true),
+    MUSIC("music", needsValue = true),
+    CAMERA("camera"),
+    LOCATION("location");
 
     companion object {
         fun byId(id: String): PhoneAction? = entries.firstOrNull { it.id == id }
@@ -71,7 +79,7 @@ sealed interface LocalParse {
  */
 object LocalApi {
     const val PORT = 8081
-    const val MAX_VALUE = 200
+    const val MAX_VALUE = 400
 
     fun parse(requestLine: String): LocalParse {
         val parts = requestLine.trim().split(' ')

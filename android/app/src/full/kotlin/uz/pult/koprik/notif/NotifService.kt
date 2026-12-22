@@ -2,6 +2,7 @@ package uz.pult.koprik.notif
 
 import android.app.Notification
 import android.content.pm.PackageManager
+import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import uz.pult.engine.NotifItem
@@ -16,7 +17,7 @@ class NotifService : NotificationListenerService() {
         super.onListenerConnected()
         NotifStore.setConnected(true)
         try {
-            activeNotifications?.forEach { handle(it) }
+            activeNotifications?.forEach { handle(it, fresh = false) }
         } catch (e: SecurityException) {
             // ruxsat endi olib tashlangan
         }
@@ -28,7 +29,7 @@ class NotifService : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        if (sbn != null) handle(sbn)
+        if (sbn != null) handle(sbn, fresh = true)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
@@ -41,14 +42,14 @@ class NotifService : NotificationListenerService() {
         pkg
     }
 
-    private fun handle(sbn: StatusBarNotification) {
+    private fun handle(sbn: StatusBarNotification, fresh: Boolean) {
         if (sbn.packageName == packageName) return
         val n = sbn.notification ?: return
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         if (n.flags and Notification.FLAG_ONGOING_EVENT != 0) return
         val ex = n.extras ?: return
         val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val text = (lastMessage(ex) ?: ex.getCharSequence(Notification.EXTRA_BIG_TEXT)
+        val text = (messages(ex).lastOrNull()?.second ?: ex.getCharSequence(Notification.EXTRA_BIG_TEXT)
             ?: ex.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
         if (title.isBlank() && text.isBlank()) return
         var replyIntent: android.app.PendingIntent? = null
@@ -61,16 +62,23 @@ class NotifService : NotificationListenerService() {
             }
         }
         NotifStore.put(
-            NotifItem(sbn.key, label(sbn.packageName), title, text, sbn.postTime, replyIntent != null),
+            NotifItem(
+                sbn.key, label(sbn.packageName), title, text, sbn.postTime, replyIntent != null,
+                full = messages(ex).takeLast(6).joinToString("\n") { (who, t) -> if (who.isEmpty()) t else "$who: $t" },
+            ),
             NotifHandles(n.contentIntent, replyIntent, inputs),
+            fresh,
         )
     }
 
-    /** MessagingStyle (Telegram, WhatsApp): oxirgi xabar matni. */
-    private fun lastMessage(ex: android.os.Bundle): CharSequence? {
+    /** MessagingStyle (Telegram, WhatsApp): (kim, matn) ro'yxati, eskisidan yangisiga. */
+    private fun messages(ex: Bundle): List<Pair<String, String>> {
         @Suppress("DEPRECATION")
-        val msgs = ex.getParcelableArray(Notification.EXTRA_MESSAGES) ?: return null
-        val last = msgs.lastOrNull() as? android.os.Bundle ?: return null
-        return last.getCharSequence("text")
+        val raw = ex.getParcelableArray(Notification.EXTRA_MESSAGES) ?: return emptyList()
+        return raw.mapNotNull { p ->
+            val b = p as? Bundle ?: return@mapNotNull null
+            val text = b.getCharSequence("text")?.toString().orEmpty()
+            if (text.isBlank()) null else b.getCharSequence("sender")?.toString().orEmpty() to text
+        }
     }
 }

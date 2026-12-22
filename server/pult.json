@@ -165,6 +165,143 @@
       "title": "AI: yangi suhbat",
       "ai": "reset",
       "group": "AI yordamchi"
+    },
+    "aqlli": {
+      "title": "Aqlli buyruq (oddiy gap)",
+      "ai": "agent",
+      "group": "AI yordamchi",
+      "arg": true,
+      "variants": [
+        "Fonarni yoq va ovozni 30 qil",
+        "10 daqiqadan keyin choyni eslat",
+        "Bugun ob-havo qanday"
+      ]
+    },
+    "tarjima_en": {
+      "title": "Tarjima: inglizcha",
+      "ai": "prompt",
+      "group": "AI yordamchi",
+      "arg": true,
+      "prompt": "Quyidagi matnni ingliz tiliga tarjima qil. Faqat tarjimani yoz: {arg}"
+    },
+    "tarjima_ru": {
+      "title": "Tarjima: ruscha",
+      "ai": "prompt",
+      "group": "AI yordamchi",
+      "arg": true,
+      "prompt": "Quyidagi matnni rus tiliga tarjima qil. Faqat tarjimani yoz, kirill bo'lmagan o'qilishini ham keyingi qatorda ber: {arg}"
+    },
+    "tarjima_uz": {
+      "title": "Tarjima: o'zbekcha",
+      "ai": "prompt",
+      "group": "AI yordamchi",
+      "arg": true,
+      "prompt": "Quyidagi matnni o'zbek tiliga (lotin) tarjima qil. Faqat tarjimani yoz: {arg}"
+    },
+    "ob_havo": {
+      "title": "Ob-havo",
+      "tool": "weather",
+      "group": "Internet",
+      "arg": true,
+      "agent": true,
+      "variants": [
+        "Farg'ona",
+        "Toshkent",
+        "Andijon",
+        "Namangan",
+        "Qo'qon",
+        "Samarqand",
+        "Buxoro"
+      ]
+    },
+    "valyuta": {
+      "title": "Valyuta kursi",
+      "tool": "currency",
+      "group": "Internet",
+      "agent": true
+    },
+    "ayirbosh": {
+      "title": "Pul hisoblash (100 usd)",
+      "tool": "currency",
+      "group": "Internet",
+      "arg": true,
+      "agent": true,
+      "variants": [
+        "1 usd",
+        "100 usd",
+        "1000 rub",
+        "1000000 som usd"
+      ]
+    },
+    "yangilik": {
+      "title": "Yangiliklar",
+      "tool": "news",
+      "group": "Internet",
+      "agent": true
+    },
+    "wiki": {
+      "title": "Vikipediya",
+      "tool": "wiki",
+      "group": "Internet",
+      "arg": true,
+      "agent": true
+    },
+    "hisob": {
+      "title": "Kalkulyator (200+15%)",
+      "tool": "calc",
+      "group": "Internet",
+      "arg": true,
+      "agent": true
+    },
+    "eslat": {
+      "title": "Eslatma qo'yish",
+      "tool": "remind_add",
+      "group": "Eslatma va yozuv",
+      "arg": true,
+      "agent": true,
+      "variants": [
+        "5 Vaqt bo'ldi",
+        "10 Choy tayyor",
+        "30 Dam olish tugadi",
+        "1 soat Qo'ng'iroq qilish"
+      ]
+    },
+    "eslatmalar": {
+      "title": "Eslatmalar ro'yxati",
+      "tool": "remind_list",
+      "group": "Eslatma va yozuv",
+      "agent": true
+    },
+    "eslatma_ochir": {
+      "title": "Eslatmani o'chirish (raqam)",
+      "tool": "remind_del",
+      "group": "Eslatma va yozuv",
+      "arg": true
+    },
+    "yozuv": {
+      "title": "Yozib qo'yish",
+      "tool": "note_add",
+      "group": "Eslatma va yozuv",
+      "arg": true,
+      "agent": true
+    },
+    "yozuvlar": {
+      "title": "Yozuvlarim",
+      "tool": "note_list",
+      "group": "Eslatma va yozuv",
+      "agent": true
+    },
+    "yozuv_ochir": {
+      "title": "Yozuvni o'chirish (raqam)",
+      "tool": "note_del",
+      "group": "Eslatma va yozuv",
+      "arg": true
+    },
+    "kuzat": {
+      "title": "Kuzatuv",
+      "tool": "watch",
+      "group": "~",
+      "arg": true
     }
   },
   "ai": {

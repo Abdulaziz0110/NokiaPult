@@ -121,6 +121,6 @@ class LocalApiServer(
     }
 
     companion object {
-        private const val MAX_LINE = 2048
+        private const val MAX_LINE = 4096
     }
 }

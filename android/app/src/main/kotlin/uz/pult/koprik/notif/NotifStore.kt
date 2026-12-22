@@ -37,9 +37,14 @@ object NotifStore {
         state.value = on
     }
 
-    fun put(item: NotifItem, h: NotifHandles) {
+    private var lastSeq = 0L
+
+    /** fresh - hozir kelgan (Nokia kuzatuviga signal), aks holda xizmat ulanganda o'qilgan eski xabar. */
+    fun put(item: NotifItem, h: NotifHandles, fresh: Boolean) {
         synchronized(lock) {
-            items = Notifs.upsert(items, item)
+            val seq = Notifs.nextSeq(items, item, lastSeq, System.currentTimeMillis(), fresh)
+            lastSeq = maxOf(lastSeq, seq)
+            items = Notifs.upsert(items, item.copy(seq = seq))
             handles[item.key] = h
             val keep = items.map { it.key }.toHashSet()
             handles.keys.retainAll(keep)
@@ -54,6 +59,16 @@ object NotifStore {
     }
 
     fun snapshot(): List<NotifItem> = synchronized(lock) { items }
+
+    /** since=0 - boshlang'ich nuqta: eski xabarlarsiz faqat joriy raqam. */
+    fun newSince(since: Long): Pair<Long, List<NotifItem>> = synchronized(lock) {
+        if (since <= 0L) {
+            lastSeq = maxOf(lastSeq, System.currentTimeMillis())
+            lastSeq to emptyList()
+        } else {
+            maxOf(lastSeq, since) to Notifs.newer(items, since)
+        }
+    }
 
     fun find(key: String): Pair<NotifItem, NotifHandles>? = synchronized(lock) {
         val i = items.firstOrNull { it.key == key } ?: return null

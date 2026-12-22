@@ -9,7 +9,7 @@ object BtProtocol {
     /** Nokia: "6e6f6b6961706f6c7400000000000001" (BtLink.SERVICE_UUID). */
     const val SERVICE_UUID = "6e6f6b69-6170-6f6c-7400-000000000001"
     const val SERVICE_NAME = "NokiaPult"
-    const val MAX_LINE = 1024
+    const val MAX_LINE = 4096
 
     private val PATH_RE = Regex("^/api/(ping|nonce|list|run)(\\?[A-Za-z0-9%._~&=+\\-]*)?$")
 

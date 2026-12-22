@@ -35,6 +35,12 @@ for k in ("api_key", "model"):
 d["ai"] = ai
 if ai.get("api_key"):
     print("AI kaliti saqlandi.")
+# foydalanuvchi o'zi qo'shgan buyruqlar yo'qolmasin
+own = [k for k in (old.get("commands") or {}) if k not in d["commands"]]
+for k in own:
+    d["commands"][k] = old["commands"][k]
+if own:
+    print("O'zingiz qo'shgan buyruqlar saqlandi: " + ", ".join(own))
 json.dump(d, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 PY
   rm -f .eski-sozlama.json
@@ -55,4 +61,15 @@ fi
 # <<< NokiaPult <<<
 RCEOF
 echo "Avtostart yoqildi: endi Termux ni ochishning o'zi yetarli."
-echo "Tayyor! Hozir ishga tushirish uchun Termux ni yoping va qayta oching (yoki: sh ~/pult/start_termux.sh)."
+if grep -q ALMASHTIRING pult-termux.json; then
+  echo "Avval PIN ni yozing, keyin: sh ~/pult/start_termux.sh"
+elif [ -z "$NP_NOSTART" ]; then
+  (nohup sh start_termux.sh > "$D/server.log" 2>&1 &)
+  sleep 3
+  if pgrep -f "pult.py pult-termux.json" >/dev/null 2>&1; then
+    echo "TAYYOR! Yangi server ishlayapti."
+  else
+    echo "Server yonmadi. Sababi (server.log):"
+    tail -5 "$D/server.log"
+  fi
+fi

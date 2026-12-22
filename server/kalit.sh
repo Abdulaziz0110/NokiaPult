@@ -18,4 +18,10 @@ d["ai"] = ai
 json.dump(d, open(p, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 PY
 done
-echo "AI kaliti saqlandi. Serverni qayta ishga tushiring:  sh ~/pult/start_termux.sh"
+echo "AI kaliti saqlandi."
+if [ -z "$NP_NOSTART" ] && [ -d /data/data/com.termux ]; then
+  (nohup sh start_termux.sh > server.log 2>&1 &)
+  echo "Server qayta ishga tushirildi. Nokia da AI ni sinab ko'ring."
+else
+  echo "Serverni qayta ishga tushiring."
+fi
