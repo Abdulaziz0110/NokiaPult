@@ -27,7 +27,8 @@ import javax.microedition.rms.RecordStore;
 import javax.microedition.rms.RecordStoreException;
 
 /** NokiaPult - Redmi va kompyuterni Nokia orqali boshqarish pulti (Internet, Bluetooth, SMS). */
-public final class PultMIDlet extends MIDlet implements CommandListener {
+public final class PultMIDlet extends MIDlet
+        implements CommandListener, LiveCanvas.Sender, MusicCanvas.Sender {
 
     private static final String STORE = "pult";
     static final int MODE_NET = 0;
@@ -43,6 +44,7 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
     private static final int TASK_IMAGE = 7;
     private static final int TASK_AI = 8;
     private static final int TASK_NOTIF = 9;
+    private static final int TASK_SUGGEST = 10;
 
     /** Maxsus oynali buyruqlar (server ro'yxatida bo'lsa ishlatiladi). */
     static final String ID_SCREEN = "ekran";
@@ -52,6 +54,19 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
     static final String ID_NOTIF = "xabarlar";
     static final String ID_NOTIF_OPEN = "xabar_och";
     static final String ID_NOTIF_REPLY = "xabar_javob";
+    static final String ID_NOTIF_TEXT = "xabar_matn";
+    static final String ID_SUGGEST = "ai_javob";
+    static final String ID_LIVE = "jonli";
+    static final String ID_MUSIC = "musiqa_pult";
+    static final String ID_SMART = "aqlli";
+    static final String ID_WATCH = "kuzat";
+    /** Menyuda ko'rsatilmaydigan (ichki) buyruqlar guruhi. */
+    private static final String HIDDEN_GROUP = "~";
+
+    /** Avto yangilash oralig'i, kuzatuv oralig'i va tayyor nonce yaroqlilik muddati (server: 120 s). */
+    private static final int AUTO_MS = 1500;
+    static int watchMs = 25000;
+    private static final long NONCE_MS = 90000L;
 
     private static final String[] MODE_NAMES = {"Internet", "Bluetooth", "SMS"};
     private static final String[] MODE_TAGS = {"NET", "BT", "SMS"};
@@ -87,6 +102,9 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
     private final Command cmdAiNew = new Command("Yangi suhbat", Command.SCREEN, 2);
     private final Command cmdImgRefresh = new Command("Yangilash", Command.OK, 1);
     private final Command cmdImgList = new Command("Ekran ro'yxati", Command.SCREEN, 2);
+    private final Command cmdLiveType = new Command("Matn yozish", Command.SCREEN, 2);
+    private final Command cmdLiveHelp = new Command("Tugmalar", Command.SCREEN, 3);
+    private final Command cmdLiveList = new Command("Ekran ro'yxati", Command.SCREEN, 4);
     private final Command cmdNotifRefresh = new Command("Yangilash", Command.SCREEN, 2);
 
     private SplashCanvas splash;
@@ -114,8 +132,12 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
     private List notifMenu;
     private TextBox replyBox;
     private ImageCanvas imageCanvas;
+    private LiveCanvas liveCanvas;
+    private MusicCanvas musicCanvas;
+    private Form helpForm;
+    private List suggestList;
 
-    private final Image[] icons = new Image[10];
+    private final Image[] icons = new Image[16];
 
     private int mode = MODE_NET;
     private String baseUrl;
@@ -139,6 +161,26 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
     private int notifIndex;
     private boolean screenShown;
     private Image lastImage;
+    /** Rasm oynasi kamera (yoki boshqa buyruq) natijasini ko'rsatyaptimi. */
+    private boolean photo;
+    private Vector notifActs = new Vector();
+    private Displayable typeBack;
+
+    // jonli pult va musiqa: ketma-ket ishlaydigan bitta fon oqimi
+    private final Object bgLock = new Object();
+    private boolean bgBusy;
+    /** Navbatdagi amal {buyruq id, amal, a, b}; faqat oxirgisi saqlanadi. */
+    private String[] bgNext;
+
+    // zanjir nonce
+    private String readyNonce;
+    private long readyAt;
+
+    // kuzatuv
+    private volatile boolean watchOn;
+    private Thread watchThread;
+    private String watchToken = "";
+    private boolean watchLost;
 
     private BtApi bt;
     private SmsApi sms;
@@ -176,6 +218,7 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
             display.setCurrent(menuList);
             if (mode != MODE_SMS) {
                 startTask(TASK_LIST, null, "");
+                startWatch();
             }
         }
     }
@@ -184,6 +227,7 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
     }
 
     protected void destroyApp(boolean unconditional) {
+        watchOn = false;
         if (bt != null) {
             bt.close();
         }
@@ -214,9 +258,27 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
         }
     }
 
-    /** Guruh / maxsus buyruq uchun ikonka raqami (res/i0.png ... i9.png). */
+    /** Guruh / maxsus buyruq uchun ikonka raqami (res/i0.png ... i15.png). */
     static int iconIndex(String key) {
         String k = key.toLowerCase();
+        if (k.equals(ID_LIVE)) {
+            return 14;
+        }
+        if (k.equals(ID_WATCH)) {
+            return 15;
+        }
+        if (k.equals(ID_SMART) || k.startsWith("rejim")) {
+            return 13;
+        }
+        if (k.indexOf("kamera") >= 0) {
+            return 10;
+        }
+        if (k.indexOf("internet") >= 0) {
+            return 11;
+        }
+        if (k.indexOf("eslatma") >= 0) {
+            return 12;
+        }
         if (k.equals(ID_SCREEN) || k.equals(ID_IMAGE) || k.indexOf("ekran") >= 0) {
             return 2;
         }
@@ -364,8 +426,6 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
         notifList.setCommandListener(this);
 
         notifMenu = new List("Xabar", List.IMPLICIT);
-        notifMenu.append("Javob yozish", null);
-        notifMenu.append("Redmi da ochish", null);
         notifMenu.setSelectCommand(cmdChoose);
         notifMenu.addCommand(cmdBack);
         notifMenu.setCommandListener(this);
@@ -374,6 +434,30 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
         replyBox.addCommand(cmdSend);
         replyBox.addCommand(cmdBack);
         replyBox.setCommandListener(this);
+
+        liveCanvas = new LiveCanvas(this);
+        liveCanvas.addCommand(cmdLiveType);
+        liveCanvas.addCommand(cmdLiveHelp);
+        liveCanvas.addCommand(cmdLiveList);
+        liveCanvas.addCommand(cmdPult);
+        liveCanvas.setCommandListener(this);
+
+        musicCanvas = new MusicCanvas(this);
+        musicCanvas.addCommand(cmdPult);
+        musicCanvas.setCommandListener(this);
+
+        helpForm = new Form("Tugmalar");
+        helpForm.append(new StringItem(null, "Joystik - kursor\nO'rta tugma yoki 5 - bosish\n9 - uzoq bosish\n"
+                + "2/8 - tepaga/pastga varaqlash\n4/6 - chapga/o'ngga varaqlash\n3 - kattalashtirish (3 daraja)\n"
+                + "7 - orqaga\n0 - bosh ekran\n1 - ekranni yoqish\n* - avto yangilash (internet sarflaydi)\n"
+                + "# - yangilash\nVariantlar > Matn yozish"));
+        helpForm.addCommand(cmdBack);
+        helpForm.setCommandListener(this);
+
+        suggestList = new List("AI taklifi", List.IMPLICIT);
+        suggestList.setSelectCommand(cmdChoose);
+        suggestList.addCommand(cmdBack);
+        suggestList.setCommandListener(this);
 
         imageCanvas = new ImageCanvas();
         imageCanvas.addCommand(cmdImgRefresh);
@@ -419,6 +503,18 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
         if (ID_AI.equals(id)) {
             return "AI suhbat";
         }
+        if (ID_LIVE.equals(id)) {
+            return "Jonli pult";
+        }
+        if (ID_SMART.equals(id)) {
+            return "Aqlli buyruq";
+        }
+        if (ID_MUSIC.equals(id)) {
+            return "Musiqa pulti";
+        }
+        if (ID_WATCH.equals(id)) {
+            return !watchOn ? "Kuzatuv: o'chiq" : (watchLost ? "Kuzatuv: aloqa yo'q" : "Kuzatuv: yoqilgan");
+        }
         return "Xabarlar";
     }
 
@@ -426,9 +522,11 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
     private void fillMenu() {
         menuList.deleteAll();
         menuEntries = new Vector();
-        String[] specials = {ID_NOTIF, ID_AI, ID_SCREEN, ID_IMAGE};
+        String[] specials = {ID_NOTIF, ID_LIVE, ID_AI, ID_SMART, ID_MUSIC, ID_WATCH, ID_SCREEN, ID_IMAGE};
+        boolean live = findCmd(ID_LIVE) != null;
         for (int i = 0; i < specials.length; i++) {
-            if (findCmd(specials[i]) != null) {
+            boolean old = ID_SCREEN.equals(specials[i]) || ID_IMAGE.equals(specials[i]);
+            if (findCmd(specials[i]) != null && !(live && old)) { // jonli pult bor bo'lsa ular "Ekran" guruhida qoladi
                 menuEntries.addElement(new String[] {"S", specials[i]});
                 menuList.append(new StringBuffer("\u25b6 ").append(specialTitle(specials[i])).toString(),
                         icon(specials[i]));
@@ -437,6 +535,9 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
         Vector gs = PultCore.groups(commands);
         for (int i = 0; i < gs.size(); i++) {
             String g = (String) gs.elementAt(i);
+            if (HIDDEN_GROUP.equals(g)) {
+                continue;
+            }
             menuEntries.addElement(new String[] {"G", g});
             menuList.append(g, icon(g));
         }
@@ -539,9 +640,13 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
                     showError(textRule(), typeBox);
                     return;
                 }
-                screenTask("yozish", t);
+                if (typeBack == liveCanvas) {
+                    typeOnLive(t);
+                } else {
+                    screenTask("yozish", t);
+                }
             } else {
-                display.setCurrent(screenList);
+                display.setCurrent(typeBack != null ? typeBack : screenList);
             }
         } else if (d == aiForm) {
             if (c == cmdAsk) {
@@ -569,8 +674,7 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
                 int i = notifList.getSelectedIndex();
                 if (i >= 0) {
                     notifIndex = i + 1;
-                    notifMenu.setTitle(new StringBuffer("Xabar ").append(notifIndex).toString());
-                    display.setCurrent(notifMenu);
+                    showNotifMenu();
                 }
             } else if (c == cmdNotifRefresh) {
                 startTask(TASK_NOTIF, new String[] {ID_NOTIF, "Xabarlar", "0"}, "");
@@ -579,13 +683,7 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
             }
         } else if (d == notifMenu) {
             if (c == cmdChoose || c == List.SELECT_COMMAND) {
-                if (notifMenu.getSelectedIndex() == 0) {
-                    replyBox.setString("");
-                    display.setCurrent(replyBox);
-                } else {
-                    screenShown = false;
-                    startTask(TASK_SCREEN, new String[] {ID_NOTIF_OPEN, ID_NOTIF_OPEN, "1"}, String.valueOf(notifIndex));
-                }
+                onNotifAction(notifMenu.getSelectedIndex());
             } else {
                 display.setCurrent(notifList);
             }
@@ -602,8 +700,45 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
             } else {
                 display.setCurrent(notifMenu);
             }
+        } else if (d == suggestList) {
+            if (c == cmdChoose || c == List.SELECT_COMMAND) {
+                int i = suggestList.getSelectedIndex();
+                if (i >= 0) {
+                    replyBox.setString(suggestList.getString(i));
+                    display.setCurrent(replyBox);
+                }
+            } else {
+                display.setCurrent(notifMenu);
+            }
+        } else if (d == liveCanvas) {
+            if (c == cmdLiveType) {
+                typeBack = liveCanvas;
+                typeBox.setString("");
+                display.setCurrent(typeBox);
+            } else if (c == cmdLiveHelp) {
+                display.setCurrent(helpForm);
+            } else {
+                liveCanvas.setAuto(false);
+                if (c == cmdLiveList) {
+                    screenShown = false;
+                    resultBack = liveCanvas;
+                    screenTask(ID_SCREEN, "");
+                } else {
+                    display.setCurrent(menuList);
+                }
+            }
+        } else if (d == helpForm) {
+            display.setCurrent(liveCanvas);
+        } else if (d == musicCanvas) {
+            display.setCurrent(menuList);
         } else if (d == imageCanvas) {
-            if (c == cmdImgRefresh) {
+            if (photo) {
+                if (c == cmdImgRefresh && lastCmd != null) {
+                    startTask(TASK_RUN, lastCmd, lastArg);
+                } else {
+                    display.setCurrent(resultBack != null ? resultBack : menuList);
+                }
+            } else if (c == cmdImgRefresh) {
                 startTask(TASK_IMAGE, new String[] {ID_IMAGE, "Ekran rasmi", "0"}, "");
             } else if (c == cmdImgList) {
                 screenShown = false;
@@ -667,12 +802,20 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
     /** Buyruq tanlandi: maxsus oyna, variantlar, matn yoki darhol bajarish. */
     private void onCommandChosen(String[] cmd) {
         String id = cmd[0];
-        boolean special = ID_SCREEN.equals(id) || ID_IMAGE.equals(id) || ID_AI.equals(id) || ID_NOTIF.equals(id);
+        boolean special = ID_LIVE.equals(id) || ID_MUSIC.equals(id) || ID_WATCH.equals(id) || ID_SCREEN.equals(id) || ID_IMAGE.equals(id) || ID_AI.equals(id) || ID_NOTIF.equals(id);
         if (special && mode == MODE_SMS) {
             showError("Bu oyna faqat Internet yoki Bluetooth orqali ishlaydi", backFor(cmd));
             return;
         }
-        if (ID_SCREEN.equals(id)) {
+        if (ID_LIVE.equals(id)) {
+            display.setCurrent(liveCanvas);
+            live("wake", 0, 0);
+        } else if (ID_MUSIC.equals(id)) {
+            display.setCurrent(musicCanvas);
+            music("info");
+        } else if (ID_WATCH.equals(id)) {
+            toggleWatch();
+        } else if (ID_SCREEN.equals(id)) {
             screenShown = false;
             screenTask(ID_SCREEN, "");
         } else if (ID_IMAGE.equals(id)) {
@@ -778,6 +921,7 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
                     startTask(TASK_LIST, null, "");
                 }
             }
+            startWatch();
         } else if (c == cmdBack) {
             display.setCurrent(menuList);
         }
@@ -819,6 +963,7 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
         } else if (c == cmdScrDown) {
             screenTask("surish", "past");
         } else if (c == cmdScrType) {
+            typeBack = screenList;
             typeBox.setString("");
             display.setCurrent(typeBox);
         } else if (c == cmdScrImage) {
@@ -895,6 +1040,317 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
         }
     }
 
+    // ---------------- xabar menyusi ----------------
+
+    private void addNotifAct(String id, String title) {
+        if (findCmd(id) != null) {
+            notifActs.addElement(id);
+            notifMenu.append(title, icon(id));
+        }
+    }
+
+    private void showNotifMenu() {
+        notifMenu.deleteAll();
+        notifActs = new Vector();
+        addNotifAct(ID_NOTIF_TEXT, "To'liq o'qish");
+        addNotifAct(ID_NOTIF_REPLY, "Javob yozish");
+        addNotifAct(ID_SUGGEST, "AI javob taklifi");
+        addNotifAct(ID_NOTIF_OPEN, "Redmi da ochish");
+        notifMenu.setTitle(new StringBuffer("Xabar ").append(notifIndex).toString());
+        display.setCurrent(notifMenu);
+    }
+
+    private void onNotifAction(int i) {
+        if (i < 0 || i >= notifActs.size()) {
+            return;
+        }
+        String id = (String) notifActs.elementAt(i);
+        String n = String.valueOf(notifIndex);
+        if (ID_NOTIF_REPLY.equals(id)) {
+            replyBox.setString("");
+            display.setCurrent(replyBox);
+        } else if (ID_NOTIF_TEXT.equals(id)) {
+            resultBack = notifMenu;
+            startTask(TASK_RUN, new String[] {id, "Xabar", "1"}, n);
+        } else if (ID_SUGGEST.equals(id)) {
+            resultBack = notifMenu;
+            startTask(TASK_SUGGEST, new String[] {id, "AI taklifi", "1"}, n);
+        } else {
+            screenShown = false;
+            resultBack = notifList;
+            startTask(TASK_SCREEN, new String[] {id, id, "1"}, n);
+        }
+    }
+
+    private void showSuggestions(String body) {
+        Vector v = PultCore.screenItems(PultCore.okPayload(body));
+        suggestList.deleteAll();
+        for (int i = 0; i < v.size(); i++) {
+            suggestList.append((String) v.elementAt(i), icon(ID_AI));
+        }
+        if (v.size() == 0) {
+            showError("AI taklif bermadi", notifMenu);
+        } else {
+            display.setCurrent(suggestList);
+        }
+    }
+
+    // ---------------- jonli pult va musiqa (oynani to'smasdan) ----------------
+
+    public void live(String op, int a, int b) {
+        enqueue(new String[] {ID_LIVE, op, String.valueOf(a), String.valueOf(b)});
+    }
+
+    public void music(String op) {
+        enqueue(new String[] {ID_MUSIC, op, "0", "0"});
+    }
+
+    /** Jonli pultda matn yozish: yozadi, keyin rasmni yangilaydi. */
+    private void typeOnLive(String text) {
+        display.setCurrent(liveCanvas);
+        enqueue(new String[] {"yozish", text, "0", "0"});
+    }
+
+    private void enqueue(String[] job) {
+        synchronized (bgLock) {
+            // rasm yangilash navbatdagi haqiqiy amalni siqib chiqarmasin
+            if (bgBusy && bgNext != null && "look".equals(job[1]) && !"look".equals(bgNext[1])) {
+                return;
+            }
+            bgNext = job;
+            if (bgBusy) {
+                return;
+            }
+            bgBusy = true;
+        }
+        new Thread(new Runnable() {
+            public void run() {
+                bgLoop();
+            }
+        }).start();
+    }
+
+    private void bgLoop() {
+        while (true) {
+            String[] job;
+            synchronized (bgLock) {
+                job = bgNext;
+                bgNext = null;
+            }
+            if (job == null) {
+                job = waitAuto();
+            }
+            if (job == null) {
+                synchronized (bgLock) {
+                    if (bgNext == null) {
+                        bgBusy = false;
+                        break;
+                    }
+                }
+                continue;
+            }
+            if (ID_MUSIC.equals(job[0])) {
+                musicOnce(job[1]);
+            } else {
+                liveOnce(job);
+            }
+        }
+        closeBt();
+    }
+
+    /** Avto rejim yoqilgan va jonli pult ochiq bo'lsa - kutib, navbatdagi "look". Aks holda null. */
+    private String[] waitAuto() {
+        int waited = 0;
+        while (liveCanvas.isAuto() && liveVisible()) {
+            synchronized (bgLock) {
+                if (bgNext != null) {
+                    return null;
+                }
+            }
+            if (waited >= AUTO_MS) {
+                return new String[] {ID_LIVE, "look", "0", "0"};
+            }
+            if (!pause(100)) {
+                return null;
+            }
+            waited += 100;
+        }
+        return null;
+    }
+
+    /** Kuzatuv oynasi (Alert) vaqtincha ustida turgan bo'lsa ham jonli pult ochiq hisoblanadi. */
+    private boolean liveVisible() {
+        Displayable cur = display.getCurrent();
+        return cur == null || cur == liveCanvas || cur instanceof Alert;
+    }
+
+    private static boolean pause(int ms) {
+        try {
+            Thread.sleep(ms);
+            return true;
+        } catch (InterruptedException e) {
+            return false;
+        }
+    }
+
+    /** Fon so'rovi: javob matni yoki "ERR sabab" (xato tashlanmaydi). */
+    private String quiet(String id, String arg) {
+        try {
+            String r = fastRun(id, arg);
+            return r == null || r.trim().startsWith("<") ? "ERR server o'rniga HTML keldi" : r;
+        } catch (SecurityException e) {
+            return "ERR ulanishga ruxsat berilmadi";
+        } catch (IOException e) {
+            return "ERR aloqa yo'q";
+        } catch (RuntimeException e) {
+            return new StringBuffer("ERR ").append(e.toString()).toString();
+        }
+    }
+
+    private void liveOnce(String[] job) {
+        liveCanvas.setBusy(true);
+        String err = null;
+        String op = job[1];
+        int a = 0;
+        int b = 0;
+        if (ID_LIVE.equals(job[0])) {
+            a = Integer.parseInt(job[2]);
+            b = Integer.parseInt(job[3]);
+        } else {
+            String r = quiet(job[0], op);
+            if (!PultCore.isOk(r)) {
+                err = PultCore.errorText(r);
+            }
+            op = "look";
+        }
+        if (err == null) {
+            String r = quiet(ID_LIVE, liveCanvas.request(op, a, b));
+            if (PultCore.isOk(r)) {
+                String p = PultCore.okPayload(r);
+                Image img = decodeImage(PultCore.imageFromPayload(p));
+                if (img != null) {
+                    liveCanvas.setImage(img, PultCore.screenDims(p));
+                } else {
+                    err = "rasm kelmadi";
+                }
+            } else {
+                err = PultCore.errorText(r);
+            }
+        }
+        liveCanvas.setBusy(false);
+        if (err != null) {
+            liveCanvas.setAuto(false);
+            liveCanvas.setMessage(err);
+        }
+    }
+
+    private void musicOnce(String op) {
+        musicCanvas.setBusy(true);
+        String r = quiet(ID_MUSIC, op);
+        String[] info = PultCore.isOk(r) ? PultCore.musicInfo(PultCore.okPayload(r)) : null;
+        musicCanvas.setBusy(false);
+        if (info != null) {
+            musicCanvas.setInfo(info);
+        } else {
+            musicCanvas.setMessage(PultCore.errorText(r));
+        }
+    }
+
+    // ---------------- kuzatuv (yangi xabarda tebranish) ----------------
+
+    private void toggleWatch() {
+        watchOn = !watchOn;
+        watchLost = false;
+        saveWatch();
+        updateWatchTitle();
+        if (watchOn) {
+            startWatch();
+            showInfo("Kuzatuv yoqildi. Ilova ochiq tursa, Redmi ga xabar kelganda Nokia tebranib ko'rsatadi.", menuList);
+        } else {
+            showInfo("Kuzatuv o'chirildi.", menuList);
+        }
+    }
+
+    private void updateWatchTitle() {
+        for (int i = 0; i < menuEntries.size(); i++) {
+            if (ID_WATCH.equals(((String[]) menuEntries.elementAt(i))[1])) {
+                menuList.set(i, new StringBuffer("\u25b6 ").append(specialTitle(ID_WATCH)).toString(), icon(ID_WATCH));
+            }
+        }
+    }
+
+    private void startWatch() {
+        if (!watchOn || mode == MODE_SMS || watchThread != null && watchThread.isAlive()) {
+            return;
+        }
+        watchToken = "";
+        watchThread = new Thread(new Runnable() {
+            public void run() {
+                watchLoop();
+            }
+        });
+        watchThread.start();
+    }
+
+    private void watchLoop() {
+        while (watchOn && mode != MODE_SMS) {
+            String r = quiet(ID_WATCH, watchToken);
+            boolean lost = !PultCore.isOk(r);
+            if (!lost) {
+                String p = PultCore.okPayload(r);
+                String token = PultCore.watchToken(p);
+                String text = PultCore.watchText(p);
+                if (token != null) {
+                    watchToken = token;
+                }
+                if (text.length() > 0 && watchOn) {
+                    signal(text);
+                }
+            }
+            if (!bgActive()) {
+                closeBt();
+            }
+            if (lost != watchLost) {
+                watchLost = lost;
+                updateWatchTitle();
+            }
+            int waited = 0;
+            while (watchOn && waited < watchMs) {
+                if (!pause(500)) {
+                    return;
+                }
+                waited += 500;
+            }
+        }
+    }
+
+    private boolean bgActive() {
+        synchronized (bgLock) {
+            return bgBusy;
+        }
+    }
+
+    /** Tebranish + ovoz darhol; oyna esa yozish/kutish tugagach ko'rsatiladi. */
+    private void signal(String text) {
+        display.vibrate(700);
+        AlertType.ALARM.playSound(display);
+        int waited = 0;
+        while (watchOn && waited < 120000) {
+            Displayable cur = display.getCurrent();
+            boolean typing = cur instanceof TextBox || cur instanceof Alert || cur == waitForm || cur == settingsForm;
+            if (!typing) {
+                Alert a = new Alert("Redmi: yangi xabar", text, null, AlertType.ALARM);
+                a.setTimeout(15000);
+                display.setCurrent(a, cur != null ? cur : menuList);
+                return;
+            }
+            if (!pause(500)) {
+                return;
+            }
+            waited += 500;
+        }
+    }
+
     // ---------------- ixtiyoriy API lar (lazy) ----------------
 
     private BtApi getBt() {
@@ -929,7 +1385,7 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
                     .append(arg).append("...").toString());
         } else if (kind == TASK_IMAGE) {
             waitText.setText("Redmi ekrani rasmga olinmoqda...");
-        } else if (kind == TASK_AI) {
+        } else if (kind == TASK_AI || kind == TASK_SUGGEST) {
             waitText.setText("AI o'ylayapti...");
         } else if (kind == TASK_NOTIF) {
             waitText.setText("Xabarlar olinmoqda...");
@@ -961,8 +1417,8 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
                 } catch (RuntimeException e) {
                     err = new StringBuffer("Kutilmagan xato: ").append(e.toString()).toString();
                 } finally {
-                    if (bt != null) {
-                        bt.close();
+                    if (!bgActive()) {
+                        closeBt();
                     }
                 }
                 if (seq != requestSeq) {
@@ -995,6 +1451,70 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
         return new HttpTransport(baseUrl);
     }
 
+    /** Bluetooth bitta ulanishdan foydalanadi - so'rovlar navbat bilan; Internet da parallel. */
+    private String send(Transport t, String path) throws IOException {
+        if (mode != MODE_BT) {
+            return t.get(path);
+        }
+        synchronized (t) {
+            return t.get(path);
+        }
+    }
+
+    private void closeBt() {
+        BtApi b = bt;
+        if (b != null) {
+            synchronized (b) {
+                b.close();
+            }
+        }
+    }
+
+    private String freshNonce(Transport t) throws IOException {
+        String nonce = PultCore.parseNonce(send(t, "/api/nonce"));
+        if (nonce == null) {
+            throw new IOException("Server kod (nonce) bermadi");
+        }
+        return nonce;
+    }
+
+    private synchronized String takeNonce() {
+        String n = System.currentTimeMillis() - readyAt < NONCE_MS ? readyNonce : null;
+        readyNonce = null;
+        return n;
+    }
+
+    private synchronized void keepNonce(String n) {
+        if (n != null) {
+            readyNonce = n;
+            readyAt = System.currentTimeMillis();
+        }
+    }
+
+    /**
+     * Tez so'rov: server har javobda keyingi nonce ni ham beradi (r=1), shuning uchun ikkinchi so'rov kerak emas.
+     * Faqat jonli pult, musiqa va kuzatuv uchun (nonce eskirgan bo'lsa imzo rad etiladi va bir marta qaytariladi).
+     */
+    private String fastRun(String id, String arg) throws IOException {
+        Transport t = transport();
+        String nonce = takeNonce();
+        boolean cached = nonce != null;
+        if (!cached) {
+            nonce = freshNonce(t);
+        }
+        String r = signedRun(t, id, arg, nonce);
+        if (cached && r != null && r.startsWith("ERR PIN")) {
+            r = signedRun(t, id, arg, freshNonce(t));
+        }
+        keepNonce(PultCore.chainNonce(r));
+        return PultCore.chainBody(r);
+    }
+
+    private String signedRun(Transport t, String id, String arg, String nonce) throws IOException {
+        String url = PultCore.runUrl("", id, arg, nonce, PultCore.sign(pin, nonce, id, arg));
+        return send(t, new StringBuffer(url).append("&r=1").toString());
+    }
+
     /** Fon oqimida ishlaydi. Server javobini (yoki SMS holatini) qaytaradi. */
     private String doTask(int kind, String[] cmd, String arg) throws IOException {
         if (kind == TASK_DEVICES || kind == TASK_INQUIRY) {
@@ -1010,18 +1530,15 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
         }
         Transport t = transport();
         if (kind == TASK_PING) {
-            return t.get("/api/ping");
+            return send(t, "/api/ping");
         }
-        String nonce = PultCore.parseNonce(t.get("/api/nonce"));
-        if (nonce == null) {
-            throw new IOException("Server kod (nonce) bermadi");
-        }
+        String nonce = freshNonce(t);
         if (kind == TASK_LIST) {
             String sig = PultCore.sign(pin, nonce, "list", "");
-            return t.get(PultCore.listUrl("", nonce, sig));
+            return send(t, PultCore.listUrl("", nonce, sig));
         }
         String sig = PultCore.sign(pin, nonce, cmd[0], arg);
-        return t.get(PultCore.runUrl("", cmd[0], arg, nonce, sig));
+        return send(t, PultCore.runUrl("", cmd[0], arg, nonce, sig));
     }
 
     private String doSms(int kind, String[] cmd, String arg) throws IOException {
@@ -1052,7 +1569,7 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
             back = screenList;
         } else if (kind == TASK_AI) {
             back = aiForm;
-        } else if (kind == TASK_IMAGE && lastImage != null) {
+        } else if (kind == TASK_IMAGE && lastImage != null && !photo) {
             back = imageCanvas;
         } else if (resultBack != null && kind != TASK_LIST) {
             back = resultBack;
@@ -1088,14 +1605,13 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
         if (kind == TASK_SCREEN) {
             showScreen(body);
         } else if (kind == TASK_IMAGE) {
+            photo = false;
             showImage(body, back);
         } else if (kind == TASK_AI) {
-            String t = PultCore.okPayload(body);
-            if (t.startsWith("kod=0\n")) {
-                t = t.substring(6);
-            }
-            addChat("AI", t);
+            addChat("AI", PultCore.stripCode(PultCore.okPayload(body)));
             display.setCurrent(aiForm);
+        } else if (kind == TASK_SUGGEST) {
+            showSuggestions(body);
         } else if (kind == TASK_NOTIF) {
             showNotifs(body);
         } else if (kind == TASK_PING) {
@@ -1122,8 +1638,13 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
             lastCmd = cmd;
             lastArg = arg;
             resultForm.setTitle(cmd[1]);
+            if (PultCore.isOk(body) && PultCore.hasImage(PultCore.okPayload(body))) {
+                photo = true;
+                showImage(body, back);
+                return;
+            }
             if (PultCore.isOk(body)) {
-                String t = PultCore.okPayload(body);
+                String t = PultCore.stripCode(PultCore.okPayload(body)).trim();
                 resultText.setText(t.length() == 0 ? "Bajarildi." : t);
             } else {
                 resultText.setText(new StringBuffer("XATO: ").append(PultCore.errorText(body)).toString());
@@ -1132,20 +1653,28 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
         }
     }
 
+    private static Image decodeImage(byte[] data) {
+        if (data == null || data.length == 0) {
+            return null;
+        }
+        try {
+            return Image.createImage(data, 0, data.length);
+        } catch (RuntimeException e) {
+            return null;
+        } catch (OutOfMemoryError e) {
+            return null;
+        }
+    }
+
     private void showImage(String body, Displayable back) {
         byte[] data = PultCore.imageFromPayload(PultCore.okPayload(body));
-        if (data == null || data.length == 0) {
+        Image img = decodeImage(data);
+        if (img == null) {
             showError("Rasm kelmadi (Redmi ekrani yoniqmi?)", back);
             return;
         }
-        Image img;
-        try {
-            img = Image.createImage(data, 0, data.length);
-        } catch (RuntimeException e) {
-            showError("Rasmni ochib bo'lmadi", back);
-            return;
-        }
         lastImage = img;
+        imageCanvas.setTitle(photo ? lastCmd[1] : "Ekran rasmi");
         imageCanvas.setImage(img, "");
         display.setCurrent(imageCanvas);
     }
@@ -1165,7 +1694,7 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
     }
 
     // ---------------- saqlash (RMS) ----------------
-    // 1: sozlamalar, 2: oxirgi ro'yxat, 3: SMS hisoblagichi, 4: oxirgi argumentlar
+    // 1: sozlamalar, 2: oxirgi ro'yxat, 3: SMS hisoblagichi, 4: oxirgi argumentlar, 5: kuzatuv
 
     private void loadSettings() {
         RecordStore rs = null;
@@ -1197,6 +1726,10 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
                 if (b != null) {
                     lastArgs = PultCore.decodeArgs(PultCore.fromUtf8(b, b.length));
                 }
+            }
+            if (rs.getNumRecords() >= 5) {
+                byte[] b = rs.getRecord(5);
+                watchOn = b != null && b.length == 1 && b[0] == 1;
             }
         } catch (RecordStoreException e) {
             baseUrl = null;
@@ -1250,6 +1783,10 @@ public final class PultMIDlet extends MIDlet implements CommandListener {
 
     private void saveArgs() {
         putRecord(4, PultCore.utf8(PultCore.encodeArgs(lastArgs)));
+    }
+
+    private void saveWatch() {
+        putRecord(5, new byte[] {(byte) (watchOn ? 1 : 0)});
     }
 
     private void putRecord(int id, byte[] data) {

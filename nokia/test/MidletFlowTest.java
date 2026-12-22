@@ -77,6 +77,167 @@ public class MidletFlowTest {
 
     static void back() { ((Displayable) D.current).fire("Orqaga"); }
 
+    // ---------------- v2.0 yordamchilari ----------------
+
+    static PultMIDlet app;
+
+    static Object get(Object o, String f) {
+        try {
+            java.lang.reflect.Field x = o.getClass().getDeclaredField(f);
+            x.setAccessible(true);
+            return x.get(o);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    static void set(Class c, String f, int v) throws Exception {
+        java.lang.reflect.Field x = c.getDeclaredField(f);
+        x.setAccessible(true);
+        x.setInt(null, v);
+    }
+
+    static String live(String f) { return String.valueOf(get(get(app, "liveCanvas"), f)); }
+
+    static String view() { return java.util.Arrays.toString((int[]) get(get(app, "liveCanvas"), "shown")); }
+
+    static int btCount(BtBridgeSim sim, String part) {
+        int n = 0;
+        for (int i = 0; i < sim.seen.size(); i++) if (sim.seen.elementAt(i).toString().indexOf(part) >= 0) n++;
+        return n;
+    }
+
+    static String nth(String cmd, int k) {
+        for (int i = 0; i < Connector.log.size(); i++) {
+            String u = (String) Connector.log.elementAt(i);
+            if (u.indexOf("c=" + cmd + "&") >= 0 && k-- == 0) return u;
+        }
+        return "";
+    }
+
+    static int hits(String cmd) {
+        int n = 0;
+        while (nth(cmd, n).length() > 0) n++;
+        return n;
+    }
+
+    /** Oxirgi so'rov argumenti (ochilgan). */
+    static String lastArg(String cmd) {
+        String u = nth(cmd, hits(cmd) - 1);
+        String x = u.substring(u.indexOf("&a=") + 3);
+        return java.net.URLDecoder.decode(x.substring(0, x.indexOf('&')));
+    }
+
+    static int nonces() {
+        int n = 0;
+        for (int i = 0; i < Connector.log.size(); i++) if (Connector.log.elementAt(i).toString().endsWith("/api/nonce")) n++;
+        return n;
+    }
+
+    static void key(int k, String what, String expect) throws Exception {
+        int before = hits("jonli");
+        ((Canvas) D.current)._key(k);
+        waitFor(what, () -> hits("jonli") == before + 1 && live("busy").equals("false"));
+        String got = lastArg("jonli");
+        if (!got.startsWith(expect)) throw new AssertionError(what + ": " + got);
+    }
+
+    static void jonli(String pin) throws Exception {
+        System.out.println("-- Jonli pult");
+        D.current = menu;
+        menu.select(1);
+        waitFor("jonli pult ochildi, rasm keldi", () -> D.current instanceof Canvas && "Jonli pult".equals(title(D.current))
+                && hits("jonli") == 1 && live("busy").equals("false") && live("scrW").equals("1080"));
+        check("avval ekran yoqiladi, butun ekran: " + lastArg("jonli"), "wake 0 0 0 0 1000 1000 240 302".equals(lastArg("jonli")));
+        int n0 = nonces();
+        Canvas c = (Canvas) D.current;
+        key(Canvas.KEY_NUM5, "5 - markazga bosish", "tap 502 502 ");
+        for (int i = 0; i < 3; i++) c._key(-4);
+        for (int i = 0; i < 2; i++) c._key(-2);
+        check("joystik kursorni suradi, so'rov ketmaydi", hits("jonli") == 2);
+        key(-5, "o'rta tugma - kursor joyiga bosish", "tap 628 569 0 0 1000 1000");
+        key(Canvas.KEY_NUM9, "9 - uzoq bosish", "long 628 569");
+        key(Canvas.KEY_NUM8, "8 - pastga varaqlash (barmoq tepaga)", "swipe 1 ");
+        key(Canvas.KEY_NUM2, "2 - tepaga varaqlash", "swipe 2 ");
+        key(Canvas.KEY_NUM6, "6 - keyingi sahifa", "swipe 3 ");
+        key(Canvas.KEY_NUM4, "4 - oldingi sahifa", "swipe 4 ");
+        key(Canvas.KEY_NUM7, "7 - orqaga", "back ");
+        key(Canvas.KEY_NUM0, "0 - bosh ekran", "home ");
+        key(Canvas.KEY_NUM3, "3 - zoom x2", "look 0 0 0 286 1000 566 240 302");
+        key(Canvas.KEY_NUM5, "zoom da ham o'sha nuqta bosiladi", "tap 62");
+        String t = lastArg("jonli");
+        int ty = Integer.parseInt(t.split(" ")[2]);
+        check("kursor Redmi dagi o'sha joyda qoldi (y=" + ty + ")", Math.abs(ty - 569) <= 4);
+        int before = hits("jonli");
+        for (int i = 0; i < 40 && hits("jonli") == before; i++) { c._key(-2); Thread.sleep(5); }
+        waitFor("pastki chetda ko'rinish suriladi", () -> live("busy").equals("false") && view().equals("[0, 434, 1000, 566]"));
+        c.fire("Matn yozish");
+        ((TextBox) D.current).setString("salom");
+        ((TextBox) D.current).fire("Yuborish");
+        waitFor("matn yozildi va rasm yangilandi", () -> D.current == c && hits("yozish") == 2 && lastArg("yozish").equals("salom")
+                && live("busy").equals("false"));
+        c.fire("Tugmalar");
+        waitFor("yordam oynasi", () -> "Tugmalar".equals(title(D.current)));
+        back();
+        waitFor("-> jonli pult", () -> D.current == c);
+        check("bitta nonce bilan zanjir: qo'shimcha so'rovsiz", nonces() == n0);
+        int h = hits("jonli");
+        c._key(Canvas.KEY_STAR);
+        waitFor("avto yangilash", () -> hits("jonli") >= h + 3);
+        c.fire("Pult");
+        waitFor("Pult -> menyu", () -> D.current == menu);
+        Thread.sleep(500);
+        int h2 = hits("jonli");
+        Thread.sleep(2200);
+        check("oyna yopilgach so'rov to'xtadi", hits("jonli") == h2 && live("auto").equals("false"));
+        // nonce buzilsa (server qayta yongan) o'zi tiklanadi
+        java.lang.reflect.Field f = PultMIDlet.class.getDeclaredField("readyNonce");
+        f.setAccessible(true);
+        f.set(app, "eskirgan");
+        menu.select(1);
+        waitFor("eskirgan nonce dan tiklandi", () -> hits("jonli") == h2 + 2 && live("busy").equals("false") && live("message").equals(""));
+        c.fire("Pult");
+    }
+
+    static void musiqa() throws Exception {
+        System.out.println("-- Musiqa pulti");
+        menu.select(4);
+        waitFor("qo'shiq nomi", () -> D.current instanceof Canvas && "Musiqa pulti".equals(title(D.current))
+                && ((String[]) get(get(app, "musicCanvas"), "info"))[2].equals("Qo'shiq (info)"));
+        Canvas c = (Canvas) D.current;
+        int[] keys = {Canvas.KEY_NUM5, Canvas.KEY_NUM6, -3, -1, Canvas.KEY_NUM8};
+        String[] ops = {"toggle", "next", "prev", "up", "down"};
+        for (int i = 0; i < keys.length; i++) {
+            c._key(keys[i]);
+            final String op = ops[i];
+            waitFor("musiqa: " + op, () -> ((String[]) get(get(app, "musicCanvas"), "info"))[2].equals("Qo'shiq (" + op + ")"));
+            c._paint();
+        }
+        c.fire("Pult");
+        waitFor("-> menyu", () -> D.current == menu);
+    }
+
+    static void kamera() throws Exception {
+        System.out.println("-- Kamera va aqlli buyruq");
+        List g = group("Kamera va joy");
+        g.select(0);
+        waitFor("kamera tanlovi", () -> D.current instanceof List && "Kamera".equals(title(D.current)));
+        ((List) D.current).select(1);
+        waitFor("rasm ko'rindi", () -> D.current instanceof Canvas && "Kamera".equals(title(D.current)));
+        int n = hits("kamera");
+        ((Displayable) D.current).fire("Yangilash");
+        waitFor("qayta rasm", () -> hits("kamera") == n + 1 && D.current instanceof Canvas && lastArg("kamera").equals("old"));
+        ((Displayable) D.current).fire("Pult");
+        waitFor("-> guruh", () -> D.current == g);
+        D.current = menu;
+        menu.select(3);
+        waitFor("aqlli buyruq tanlovi", () -> D.current instanceof List && "Aqlli buyruq".equals(title(D.current)));
+        ((List) D.current).select(0);
+        waitFor("aqlli natija", () -> "Aqlli buyruq".equals(title(D.current)) && resultText().equals("+ Fonar yoq: Fonar yoqildi"));
+        back();
+        waitFor("-> menyu", () -> D.current == menu);
+    }
+
     public static void main(String[] a) throws Exception {
         final String port = a[0];
         final String pin = a[1];
@@ -86,6 +247,7 @@ public class MidletFlowTest {
         System.out.println("-- Kirish ekrani va sozlash");
         MIDlet.url = "standart.example.uz";
         PultMIDlet m = new PultMIDlet();
+        app = m;
         m._start();
         check("avval kirish ekrani (Canvas)", D.current instanceof Canvas);
         ((Canvas) D.current)._paint();
@@ -116,10 +278,11 @@ public class MidletFlowTest {
                 && title(D.current).startsWith("NokiaPult [NET]") && ((List) D.current).size() >= 5);
         menu = (List) D.current;
         System.out.println("     menyu: " + menu.items);
-        check("tezkor oynalar tepada", menu.items.elementAt(0).toString().indexOf("Xabarlar") > 0
-                && menu.items.elementAt(1).toString().indexOf("AI suhbat") > 0
-                && menu.items.elementAt(2).toString().indexOf("Redmi ekrani") > 0
-                && menu.items.elementAt(3).toString().indexOf("Ekran rasmi") > 0);
+        String[] top = {"Xabarlar", "Jonli pult", "AI suhbat", "Aqlli buyruq", "Musiqa pulti", "Kuzatuv: o'chiq"};
+        for (int i = 0; i < top.length; i++) {
+            check("tezkor: " + top[i], menu.items.elementAt(i).toString().endsWith(" " + top[i]));
+        }
+        check("ichki guruh (~) ko'rinmaydi", !menu.items.contains("~"));
         check("guruhlar: Sinov, Ekran, AI, Xabarlar", menu.items.contains("Sinov") && menu.items.contains("Ekran")
                 && menu.items.contains("AI yordamchi") && menu.items.contains("Xabarlar"));
         check("har bir menyu elementida ikonka", !menu.icons.contains("-"));
@@ -193,7 +356,8 @@ public class MidletFlowTest {
         waitFor("qo'lda -> menyu", () -> D.current == menu);
 
         System.out.println("-- Ekran rejimi");
-        menu.select(2);
+        List ge = group("Ekran");
+        ge.select(indexOf(ge, "Ekranni o'qish"));
         waitFor("ekran ro'yxati", () -> D.current instanceof List && "Ekran: Test".equals(title(D.current))
                 && ((List) D.current).size() == 2);
         final List scr = (List) D.current;
@@ -226,8 +390,11 @@ public class MidletFlowTest {
         ((List) D.current).fire("Pult");
         waitFor("Pult -> menyu", () -> D.current == menu);
 
+        jonli(pin);
+        musiqa();
+        kamera();
         System.out.println("-- AI suhbati");
-        menu.select(1);
+        menu.select(indexOf(menu, "\u25b6 AI suhbat"));
         waitFor("AI oynasi", () -> D.current instanceof Form && "AI suhbat".equals(title(D.current)));
         final Form ai = (Form) D.current;
         ai.fire("Savol");
@@ -263,7 +430,19 @@ public class MidletFlowTest {
         nl.select(0);
         waitFor("xabar menyusi", () -> D.current instanceof List && "Xabar 1".equals(title(D.current)));
         final List nm = (List) D.current;
-        nm.select(0);
+        check("xabar amallari: " + nm.items, nm.size() == 4);
+        nm.select(indexOf(nm, "To'liq"));
+        waitFor("to'liq matn", () -> "Xabar".equals(title(D.current)) && resultText().startsWith("[Telegram] Ali (21:40)\nUzun xabar")
+                && resultText().endsWith("1-raqam"));
+        back();
+        waitFor("-> xabar menyusi", () -> D.current == nm);
+        nm.select(indexOf(nm, "AI javob"));
+        waitFor("AI takliflari", () -> D.current instanceof List && "AI taklifi".equals(title(D.current)) && ((List) D.current).size() == 3);
+        ((List) D.current).select(1);
+        waitFor("taklif javob oynasiga tushdi", () -> D.current instanceof TextBox && "Yo'q, bandman".equals(((TextBox) D.current).getString()));
+        back();
+        waitFor("-> xabar menyusi yana", () -> D.current == nm);
+        nm.select(indexOf(nm, "Javob yozish"));
         waitFor("javob oynasi", () -> D.current instanceof TextBox && "Javob".equals(title(D.current)));
         ((TextBox) D.current).setString("Hozir kelaman");
         ((TextBox) D.current).fire("Yuborish");
@@ -273,11 +452,25 @@ public class MidletFlowTest {
         waitFor("natijadan -> xabarlar", () -> D.current == nl);
         nl.select(0);
         waitFor("xabar menyusi 2", () -> D.current == nm);
-        nm.select(1);
+        nm.select(indexOf(nm, "Redmi da"));
         waitFor("Redmi da ochildi -> ekran rejimi", () -> D.current instanceof List && "Ekran: Telegram".equals(title(D.current))
                 && ((List) D.current).size() == 2);
         ((List) D.current).fire("Pult");
         waitFor("-> menyu", () -> D.current == menu);
+
+        System.out.println("-- Kuzatuv");
+        set(PultMIDlet.class, "watchMs", 500);
+        int sounds = javax.microedition.lcdui.AlertType.sounds;
+        menu.select(indexOf(menu, "\u25b6 Kuzatuv"));
+        waitFor("kuzatuv yoqildi", () -> menu.items.elementAt(5).toString().endsWith("Kuzatuv: yoqilgan"));
+        waitFor("yangi xabar Nokia da", () -> D.lastAlert != null && D.lastAlert.title.startsWith("Redmi: yangi xabar")
+                && "[Telegram] Ali: yangi xabar".equals(D.lastAlert.text));
+        check("bir marta tebrandi va ovoz chiqdi", D.vibrations == 1 && javax.microedition.lcdui.AlertType.sounds == sounds + 1);
+        check("birinchi so'rov bo'sh belgi bilan", hits("kuzat") >= 2 && nth("kuzat", 0).indexOf("&a=&") > 0
+                && nth("kuzat", 1).indexOf("&a=5.0&") > 0);
+        Thread.sleep(1500);
+        check("takror signal yo'q", D.vibrations == 1);
+        D.current = menu;
 
         System.out.println("-- Bluetooth rejimi");
         BtBridgeSim sim = new BtBridgeSim("http://127.0.0.1:" + port);
@@ -303,6 +496,15 @@ public class MidletFlowTest {
         back();
         check("ko'prik so'rovlari: " + sim.seen.size(), sim.seen.contains("GET /api/ping") && sim.seen.contains("GET /api/nonce"));
         check("xizmat qidiruvi keshlandi (" + DiscoveryAgent.searches + ")", DiscoveryAgent.searches == 1);
+        D.current = menu;
+        menu.select(1);
+        waitFor("BT orqali jonli pult", () -> D.current instanceof Canvas && live("busy").equals("false") && live("message").equals("")
+                && btCount(sim, "c=jonli") >= 1);
+        ((Canvas) D.current)._key(Canvas.KEY_NUM8);
+        waitFor("BT orqali varaqlash", () -> btCount(sim, "a=swipe%201%20") == 1 && live("busy").equals("false"));
+        ((Displayable) D.current).fire("Pult");
+        check("PIN BT da ham ochiq ketmadi", btCount(sim, pin) == 0);
+        D.current = gb;
         sim.stop();
         Connector.btPort = -1;
         D.lastAlert = null;
@@ -339,7 +541,7 @@ public class MidletFlowTest {
         back();
         D.current = menu;
         D.lastAlert = null;
-        menu.select(1);
+        menu.select(2);
         waitFor("SMS da AI oynasi yo'q", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Bu oyna faqat"));
         D.current = menu;
         D.lastAlert = null;

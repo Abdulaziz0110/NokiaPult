@@ -137,6 +137,48 @@ public class PultCoreTest {
         eq("img payload", "[-1, -40, -1]", java.util.Arrays.toString(PultCore.imageFromPayload("kod=0\nIMG /9j/")));
         eq("img yo'q", null, PultCore.imageFromPayload("kod=0\nmatn"));
 
+        // v2.0: zanjir nonce, jonli pult, kuzatuv, musiqa
+        eq("chain nonce", "ab12", PultCore.chainNonce("N ab12\nOK\nkod=0"));
+        eq("chain body", "OK\nkod=0", PultCore.chainBody("N ab12\nOK\nkod=0"));
+        eq("chain yo'q", null, PultCore.chainNonce("ERR PIN noto'g'ri"));
+        eq("chain eski server", "OK\nN x", PultCore.chainBody("OK\nN x"));
+        eq("strip", "salom", PultCore.stripCode("kod=0\nsalom"));
+        eq("strip bo'sh", "", PultCore.stripCode("kod=0"));
+        eq("strip xato kod", "kod=3\nx", PultCore.stripCode("kod=3\nx"));
+        eq("hasImage", Boolean.TRUE, Boolean.valueOf(PultCore.hasImage("kod=0\nSCR 1080 2400\nIMG /9j/")));
+        eq("hasImage matn", Boolean.FALSE, Boolean.valueOf(PultCore.hasImage("kod=0\nBu oddiy matn, ichida esa keyinroq IMG so'zi bor")));
+        eq("view butun", "[0, 0, 1000, 1000]", java.util.Arrays.toString(PultCore.viewRect(0, 500, 500, 240, 300, 1080, 2400)));
+        eq("view noma'lum", "[0, 0, 1000, 1000]", java.util.Arrays.toString(PultCore.viewRect(2, 500, 500, 240, 300, 0, 0)));
+        eq("view x2 markaz", "[0, 219, 1000, 562]", java.util.Arrays.toString(PultCore.viewRect(1, 500, 500, 240, 300, 1080, 2400)));
+        eq("view x3 burchak", "[500, 719, 500, 281]", java.util.Arrays.toString(PultCore.viewRect(2, 1000, 1000, 240, 300, 1080, 2400)));
+        eq("view landshaft", "[0, 0, 1000, 1000]", java.util.Arrays.toString(PultCore.viewRect(1, 300, 0, 240, 300, 2400, 1080)));
+        eq("permille", Integer.valueOf(1000), Integer.valueOf(PultCore.toPermille(239, 240, 500, 500)));
+        eq("permille 0", Integer.valueOf(219), Integer.valueOf(PultCore.toPermille(0, 300, 219, 562)));
+        boolean stable = true;
+        for (int z = 0; z < 4; z++) {
+            int[] vr = PultCore.viewRect(z, 420, 610, 240, 300, 1080, 2400);
+            for (int px = 0; px < 240; px++) {
+                stable &= PultCore.toPixel(PultCore.toPermille(px, 240, vr[0], vr[2]), 240, vr[0], vr[2]) == px;
+                int back2 = PultCore.toPixel(PultCore.toPermille(px, 240, vr[0], vr[2]), 240, vr[0], vr[2]);
+                int again = PultCore.toPixel(PultCore.toPermille(back2, 240, vr[0], vr[2]), 240, vr[0], vr[2]);
+                stable &= back2 == again && Math.abs(back2 - px) <= 1; // yangilanishda kursor siljib ketmaydi
+            }
+        }
+        eq("kursor siljimaydi", Boolean.TRUE, Boolean.valueOf(stable));
+        eq("liveArg", "tap 512 733 0 250 1000 500 240 300",
+                PultCore.liveArg("tap", 512, 733, new int[] {0, 250, 1000, 500}, 240, 300));
+        eq("dims", "[1080, 2400]", java.util.Arrays.toString(PultCore.screenDims("kod=0\nSCR 1080 2400\nIMG x")));
+        eq("dims yo'q", null, PultCore.screenDims("kod=0\nIMG x"));
+        eq("dims xato", null, PultCore.screenDims("SCR a b"));
+        eq("watch token", "70.12", PultCore.watchToken("kod=0\nSEQ 70.12\n[SMS] a\n[SMS] b"));
+        eq("watch text", "[SMS] a\n[SMS] b", PultCore.watchText("kod=0\nSEQ 70.12\n[SMS] a\n[SMS] b"));
+        eq("watch bo'sh", "", PultCore.watchText("kod=0\nSEQ 70.12"));
+        eq("watch xato", null, PultCore.watchToken("kod=0\nboshqa"));
+        eq("music", "[1, 45, Nom, Kim, YouTube]",
+                java.util.Arrays.toString(PultCore.musicInfo("kod=0\nST 1 45\nNom\nKim\nYouTube")));
+        eq("music sessiyasiz", "[-, 30, , , ]", java.util.Arrays.toString(PultCore.musicInfo("ST - 30")));
+        eq("music xato", null, PultCore.musicInfo("kod=0\nxato"));
+
         // oxirgi argumentlar
         java.util.Hashtable ht = new java.util.Hashtable();
         ht.put("taksi", "uy business");

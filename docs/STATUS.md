@@ -1,5 +1,17 @@
 # NokiaPult — STATUS
 
+> **v2.0 (2026-12-22)**
+>
+> VERIFIED (avtomatik test): server 57 test (ob-havo, kurs, yangilik, wiki, kalkulyator, yozuv, eslatma, kuzatuv, AI agent
+> chegaralari, AI ko'z, javob takliflari, rejimlar, zanjir nonce) - soxta saytlar va soxta AI ga qarshi; Nokia 108 birlik +
+> 159 qadam oqim (jonli pult, zoom, kursor, musiqa, kamera, kuzatuv, AI takliflari, BT, SMS); Android engine testlari, lint 0 xato.
+>
+> IMPLEMENTED-UNVERIFIED (haqiqiy qurilmada sinalmagan): PultKoprik jonli pult (takeScreenshot + gesture), kamera
+> (Camera2, burilish), joylashuv, media sessiya, to'liq xabar matni, kuzatuv signali; haqiqiy Gemini javoblari;
+> Nokia C2-01 da LiveCanvas tugma kodlari, JPEG xotira sarfi, tebranish.
+>
+> NOT-IMPLEMENTED: ilova yopiq turganda Nokia da xabar (S40 Java fonda ishlamaydi), telefon qo'ng'irog'i.
+
 > v1.3 (2026-12-20): server 34 test (AI suhbat soxta OpenAI serverga qarshi, guruh/variantlar, avtostart skripti),
 > Nokia 80 birlik + 98 qadam oqim testi (kirish ekrani, guruhli menyu, variantlar, oxirgi argument, Ekran, ekran rasmi,
 > AI, xabarlar, Internet/BT/SMS), Android engine testlari CI da. Haqiqiy qurilmada sinalmagan: AI (Gemini kaliti bilan),

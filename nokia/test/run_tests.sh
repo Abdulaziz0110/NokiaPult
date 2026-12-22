@@ -34,7 +34,14 @@ cat > "$OUT/test.json" <<EOF
  "ai_yangi": {"title": "AI yangi", "group": "AI yordamchi", "run": ["$PY", "$ROOT/test/fake_screen.py", "ai_yangi"]},
  "xabarlar": {"title": "Kelgan xabarlar", "group": "Xabarlar", "run": ["$PY", "$ROOT/test/fake_screen.py", "xabarlar"]},
  "xabar_och": {"title": "Ochish", "group": "Xabarlar", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "xabar_och", "{arg}"]},
- "xabar_javob": {"title": "Javob", "group": "Xabarlar", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "xabar_javob", "{arg}"]}
+ "xabar_javob": {"title": "Javob", "group": "Xabarlar", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "xabar_javob", "{arg}"]},
+ "jonli": {"title": "Jonli pult", "group": "~", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "jonli", "{arg}"]},
+ "musiqa_pult": {"title": "Musiqa pulti", "group": "~", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "musiqa_pult", "{arg}"]},
+ "kuzat": {"title": "Kuzatuv", "group": "~", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "kuzat", "{arg}"]},
+ "xabar_matn": {"title": "Xabar matni", "group": "~", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "xabar_matn", "{arg}"]},
+ "ai_javob": {"title": "AI javob", "group": "~", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "ai_javob", "{arg}"]},
+ "kamera": {"title": "Kamera", "group": "Kamera va joy", "arg": true, "variants": ["orqa", "old"], "run": ["$PY", "$ROOT/test/fake_screen.py", "kamera", "{arg}"]},
+ "aqlli": {"title": "Aqlli buyruq", "group": "AI yordamchi", "arg": true, "variants": ["Fonarni yoq"], "run": ["$PY", "$ROOT/test/fake_screen.py", "aqlli", "{arg}"]}
 }}
 EOF
 python3 ../server/pult.py "$OUT/test.json" > "$OUT/server.log" 2>&1 &

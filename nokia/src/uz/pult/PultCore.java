@@ -533,6 +533,138 @@ public final class PultCore {
         return base64Decode(payload.substring(i + 4).trim());
     }
 
+    /** Javob rasmmi: "IMG ..." yoki "SCR en bo'y\nIMG ..." (oldida "kod=0" bo'lishi mumkin). */
+    public static boolean hasImage(String payload) {
+        int i = payload.indexOf("IMG ");
+        return i >= 0 && i < 40;
+    }
+
+    /** "kod=0" qatorini olib tashlaydi (muvaffaqiyatda foydalanuvchiga keraksiz). */
+    public static String stripCode(String payload) {
+        if (payload.equals("kod=0")) {
+            return "";
+        }
+        return payload.startsWith("kod=0\n") ? payload.substring(6) : payload;
+    }
+
+    // ---------------- zanjir nonce (r=1) ----------------
+
+    /** "N <nonce>\n<javob>" -> nonce; bo'lmasa null. */
+    public static String chainNonce(String body) {
+        if (body == null || !body.startsWith("N ")) {
+            return null;
+        }
+        int nl = body.indexOf('\n');
+        return nl > 2 ? body.substring(2, nl).trim() : null;
+    }
+
+    /** Javobning o'zi (nonce qatorisiz). */
+    public static String chainBody(String body) {
+        return chainNonce(body) == null ? body : body.substring(body.indexOf('\n') + 1);
+    }
+
+    // ---------------- jonli pult ----------------
+
+    private static int clamp(int v, int min, int max) {
+        return v < min ? min : (v > max ? max : v);
+    }
+
+    /**
+     * Ko'rinadigan qism {x, y, w, h} mingdan bir ulushda.
+     * zoom: 0 - butun ekran, 1 - to'liq en, 2 - yarim en, 3 - uchdan bir en. cx, cy - markaz.
+     * cw, ch - Nokia maydoni; sw, sh - Redmi ekrani (noma'lum bo'lsa 0 - butun ekran).
+     */
+    public static int[] viewRect(int zoom, int cx, int cy, int cw, int ch, int sw, int sh) {
+        if (zoom <= 0 || sw <= 0 || sh <= 0 || cw <= 0 || ch <= 0) {
+            return new int[] {0, 0, 1000, 1000};
+        }
+        int w = zoom == 1 ? 1000 : (zoom == 2 ? 500 : 333);
+        long hh = (long) w * ch * sw / ((long) cw * sh);
+        int h = clamp((int) Math.min(hh, 1000L), 50, 1000);
+        return new int[] {clamp(cx - w / 2, 0, 1000 - w), clamp(cy - h / 2, 0, 1000 - h), w, h};
+    }
+
+    /** Rasm pikseli -> Redmi ekranidagi ulush (0..1000). */
+    public static int toPermille(int px, int imgLen, int start, int len) {
+        if (imgLen <= 1) {
+            return start;
+        }
+        return clamp(start + (px * len + (imgLen - 1) / 2) / (imgLen - 1), 0, 1000);
+    }
+
+    /** Teskarisi: Redmi ekranidagi ulush -> rasm pikseli (chegaradan chiqishi mumkin). */
+    public static int toPixel(int permille, int imgLen, int start, int len) {
+        int v = (permille - start) * (imgLen - 1);
+        return (v + (v >= 0 ? len / 2 : -len / 2)) / len;
+    }
+
+    /** "<amal> a b x y w h maxW maxH" (PultKoprik LiveView.parse shuni o'qiydi). */
+    public static String liveArg(String op, int a, int b, int[] v, int maxW, int maxH) {
+        StringBuffer sb = new StringBuffer(op);
+        int[] n = {a, b, v[0], v[1], v[2], v[3], maxW, maxH};
+        for (int i = 0; i < n.length; i++) {
+            sb.append(' ').append(n[i]);
+        }
+        return sb.toString();
+    }
+
+    private static int parseInt(String s, int def) {
+        try {
+            return Integer.parseInt(s.trim());
+        } catch (NumberFormatException e) {
+            return def;
+        }
+    }
+
+    /** "SCR 1080 2400" qatoridan {1080, 2400}; bo'lmasa null. */
+    public static int[] screenDims(String payload) {
+        int i = payload.indexOf("SCR ");
+        if (i < 0 || i > 20) {
+            return null;
+        }
+        int nl = payload.indexOf('\n', i);
+        Vector f = split(nl < 0 ? payload.substring(i) : payload.substring(i, nl), ' ');
+        if (f.size() != 3) {
+            return null;
+        }
+        int w = parseInt((String) f.elementAt(1), 0);
+        int h = parseInt((String) f.elementAt(2), 0);
+        return w > 0 && h > 0 ? new int[] {w, h} : null;
+    }
+
+    // ---------------- kuzatuv va musiqa ----------------
+
+    /** "SEQ a.b" -> "a.b"; bo'lmasa null. */
+    public static String watchToken(String payload) {
+        String p = stripCode(payload);
+        if (!p.startsWith("SEQ ")) {
+            return null;
+        }
+        int nl = p.indexOf('\n');
+        return (nl < 0 ? p.substring(4) : p.substring(4, nl)).trim();
+    }
+
+    /** Yangi xabarlar matni ("SEQ" qatorisiz); yo'q bo'lsa bo'sh satr. */
+    public static String watchText(String payload) {
+        String p = stripCode(payload);
+        int nl = p.indexOf('\n');
+        return nl < 0 ? "" : p.substring(nl + 1).trim();
+    }
+
+    /** "ST 1 45\nnom\nijrochi\nilova" -> {holat "1"/"0"/"-", ovoz, nom, ijrochi, ilova}; xato bo'lsa null. */
+    public static String[] musicInfo(String payload) {
+        Vector ls = split(stripCode(payload), '\n');
+        Vector st = split((String) ls.elementAt(0), ' ');
+        if (st.size() != 3 || !"ST".equals(st.elementAt(0))) {
+            return null;
+        }
+        String[] out = new String[] {(String) st.elementAt(1), (String) st.elementAt(2), "", "", ""};
+        for (int i = 1; i < ls.size() && i < 4; i++) {
+            out[i + 1] = ((String) ls.elementAt(i)).trim();
+        }
+        return out;
+    }
+
     // ---------------- oxirgi argumentlar (RMS uchun) ----------------
 
     /** Hashtable{id -> arg} -> "id TAB arg" qatorlari. */

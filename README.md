@@ -106,6 +106,24 @@ Tayyor buyruqlar: holat, batareya, fonar yoq/o'chir, tebranish, bildirishnoma, o
 | `blok: ko'p noto'g'ri PIN` | 5 ta xato PIN → 10 daqiqa blok. Kuting yoki serverni qayta yoqing |
 | `Internetga ruxsat berilmadi` | 1-bo'limdagi ilova ruxsatlarini sozlang |
 
+## 6e. v2.0: jonli pult, kuzatuv, AI va foydali vositalar
+
+- **Jonli pult** (Full, Android 11+): Redmi ekrani rasm bo'lib ko'rinadi. Joystik - kursor, 5/o'rta tugma - bosish,
+  9 - uzoq bosish, 2/8/4/6 - varaqlash, 3 - zoom, 7 - orqaga, 0 - bosh ekran, 1 - ekranni yoqish, * - avto yangilash.
+- **Kuzatuv**: ilova ochiq tursa har 25 soniyada tekshiradi, Redmi ga yangi xabar kelsa yoki eslatma vaqti bo'lsa
+  Nokia tebranadi va matnni ko'rsatadi. Yopiq ilova xabar bera olmaydi (Nokia Java cheklovi).
+- **Aqlli buyruq**: oddiy gap ("ovozni 30 qil va fonarni yoq") -> AI buyruqlarga aylantiradi. Faqat sozlamada
+  `"agent": true` bo'lgan buyruqlar bajariladi; taksi buyurtmasini AI hech qachon tasdiqlay olmaydi.
+- **AI ko'z** (ekran/kamera), **AI javob taklifi** (Xabarlar > xabar > AI javob taklifi), **xabarlar xulosasi**, **tarjima**.
+  Bunda rasm yoki xabar matni AI xizmatiga (Google Gemini) yuboriladi.
+- **Kamera / Telefon qayerda** (Full): PultKoprik > Kamera va joylashuv > Ruxsat berish. Redmi da ko'rinadigan qisqa
+  oyna ochiladi. Xiaomi: Boshqa ruxsatlar > Fonda oyna ochish, Qulf ekranida ko'rsatish.
+- **Musiqa pulti**: qo'shiq nomi, 5 pauza, 4/6 qo'shiq, 2/8 ovoz.
+- **Internet**: ob-havo (Open-Meteo), kurs (Markaziy bank), yangiliklar (Gazeta.uz), Vikipediya, kalkulyator.
+- **Eslatma va yozuv**: `10 choy`, `2 soat dars`, `18:30 dorixona` - vaqti kelganda Redmi gapiradi, Nokia tebranadi.
+- **Rejimlar**: bitta tugma - bir nechta amal. `pult-termux.json` da o'zingizniki: `"steps": [["ovoz_foiz","0"],["qulflash",""]]`.
+- Matnli vositalar **SMS rejimida** ham ishlaydi (Nokia da internet bo'lmasa ham ob-havo, kurs, AI).
+
 ## 6d. v1.3: avtostart, AI, xabarlar, ekran rasmi
 
 - **Avtostart:** `yangilash.sh` `~/.bashrc` ga yozadi — Termux ni ochishning o'zi serverni yoqadi.

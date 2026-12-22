@@ -24,7 +24,7 @@ public final class BtLink implements BtApi, DiscoveryListener {
 
     /** PultKoprik xizmati UUID (Android tomonda ham aynan shu). */
     public static final String SERVICE_UUID = "6e6f6b6961706f6c7400000000000001";
-    private static final int MAX_FRAME = 64 * 1024;
+    private static final int MAX_FRAME = 96 * 1024;
     private static final long INQUIRY_TIMEOUT = 40000L;
     private static final long SEARCH_TIMEOUT = 20000L;
 

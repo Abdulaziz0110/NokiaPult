@@ -10,7 +10,7 @@ import javax.microedition.io.HttpConnection;
 /** Oddiy HTTP GET (MIDP HttpConnection). */
 public final class Net {
 
-    private static final int MAX_BODY = 32 * 1024;
+    private static final int MAX_BODY = 96 * 1024;
 
     private Net() {
     }

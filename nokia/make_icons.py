@@ -75,7 +75,54 @@ def gear():
         d.rectangle([x - 5, y - 5, x + 5, y + 5], fill=W)
     return im
 
-icons = [phone(), note(), screen(), envelope(), car(), chat(), terminal(), screen((121, 85, 72, 255)), bolt(), gear()]
+def camera():
+    im, d = base((94, 53, 177, 255))
+    d.rounded_rectangle([7, 18, 57, 50], radius=6, fill=W)
+    d.rectangle([22, 12, 42, 20], fill=W)
+    d.ellipse([21, 22, 43, 44], fill=(94, 53, 177, 255))
+    d.ellipse([27, 28, 37, 38], fill=W)
+    return im
+
+def globe():
+    im, d = base((2, 119, 189, 255))
+    d.ellipse([9, 9, 55, 55], outline=W, width=5)
+    d.ellipse([22, 9, 42, 55], outline=W, width=4)
+    d.line([(10, 32), (54, 32)], fill=W, width=4)
+    return im
+
+def clock():
+    im, d = base((0, 137, 123, 255))
+    d.ellipse([9, 9, 55, 55], fill=W)
+    d.line([(32, 32), (32, 17)], fill=(0, 137, 123, 255), width=6)
+    d.line([(32, 32), (44, 38)], fill=(0, 137, 123, 255), width=6)
+    return im
+
+def star():
+    import math
+    im, d = base((251, 140, 0, 255))
+    pts = []
+    for i in range(10):
+        r = 25 if i % 2 == 0 else 11
+        a = math.radians(-90 + i * 36)
+        pts.append((32 + r * math.cos(a), 34 + r * math.sin(a)))
+    d.polygon(pts, fill=W)
+    return im
+
+def pointer():
+    im, d = base((198, 40, 40, 255))
+    d.polygon([(18, 8), (18, 50), (28, 41), (36, 57), (44, 53), (36, 38), (50, 38)], fill=W)
+    return im
+
+def bell():
+    im, d = base((46, 125, 50, 255))
+    d.pieslice([16, 10, 48, 46], 180, 360, fill=W)
+    d.rectangle([16, 27, 48, 42], fill=W)
+    d.rectangle([10, 41, 54, 47], fill=W)
+    d.ellipse([26, 47, 38, 57], fill=W)
+    return im
+
+icons = [phone(), note(), screen(), envelope(), car(), chat(), terminal(), screen((121, 85, 72, 255)), bolt(), gear(),
+         camera(), globe(), clock(), star(), pointer(), bell()]
 for i, im in enumerate(icons):
     save(im, "i%d.png" % i)
 
