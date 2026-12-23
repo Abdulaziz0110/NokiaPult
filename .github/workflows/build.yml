@@ -103,6 +103,7 @@ jobs:
             nokia/dist/NokiaPult.jad
 
       - name: Publish JAR/JAD + server to Release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -123,7 +124,7 @@ jobs:
           [ $S1 -eq 0 ] && [ $S2 -eq 0 ]
 
       - name: Publish reports to Release
-        if: always()
+        if: always() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -161,26 +162,6 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Signing key (first run creates and commits)
-        run: |
-          set -e
-          if [ ! -f signing/pultkoprik.jks ]; then
-            mkdir -p signing
-            keytool -genkeypair -v -keystore signing/pultkoprik.jks -alias pultkoprik \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass pultkoprik -keypass pultkoprik -dname "CN=PultKoprik, O=NokiaPult, C=UZ"
-            git config user.name "github-actions"
-            git config user.email "github-actions@users.noreply.github.com"
-            git add signing/pultkoprik.jks
-            git commit -m "PultKoprik: release signing key"
-            for i in 1 2 3; do
-              git pull --rebase && git push && break
-              sleep 5
-            done
-          else
-            echo "Imzo kaliti bor"
-          fi
-
       - name: Build APK (release, signed)
         shell: bash
         run: |
@@ -188,18 +169,39 @@ jobs:
           mkdir -p reports
           cd android
           gradle :app:assembleBtRelease :app:assembleFullRelease --no-daemon --stacktrace 2>&1 | tee ../reports/android-build.txt
-          cp app/build/outputs/apk/bt/release/app-bt-release.apk ../PultKoprik.apk
-          cp app/build/outputs/apk/full/release/app-full-release.apk ../PultKoprik-Full.apk
+          cp app/build/outputs/apk/bt/release/app-bt-release*.apk ../PultKoprik.apk
+          cp app/build/outputs/apk/full/release/app-full-release*.apk ../PultKoprik-Full.apk
+
+      # Kalit repoda shifrlangan (signing/kalit.p12.gpg), paroli faqat KALIT secret'ida.
+      # Secret bo'lmasa, build faqat sinov uchun: telefondagi ilova ustiga o'rnatilmaydi.
+      - name: Imzolash
+        id: imzo
+        env:
+          KALIT: ${{ secrets.KALIT }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$KALIT" ]; then
+            echo "::warning::KALIT secret'i yo'q. Bu APK faqat sinov uchun, telefonga o'rnatmang."
+            echo "belgi=-SINOV" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for f in PultKoprik.apk PultKoprik-Full.apk; do
+            bash signing/imzola.sh "$f" "$RUNNER_TEMP/imzoli.apk"
+            mv "$RUNNER_TEMP/imzoli.apk" "$f"
+          done
+          echo "tayyor=1" >> "$GITHUB_OUTPUT"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: PultKoprik-apk
+          name: PultKoprik-apk${{ steps.imzo.outputs.belgi }}
           path: |
             PultKoprik.apk
             PultKoprik-Full.apk
 
       - name: Publish APK to Release
+        if: steps.imzo.outputs.tayyor == '1' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$TAG" PultKoprik.apk PultKoprik-Full.apk --clobber
@@ -234,7 +236,7 @@ jobs:
           cp -r android/core/engine/build/reports reports/engine-reports 2>/dev/null || true
 
       - name: Publish Android reports to Release
-        if: always()
+        if: always() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
