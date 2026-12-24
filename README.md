@@ -1,6 +1,6 @@
 # NokiaPult — Nokia C2-01 dan kompyuter va telefonni boshqarish
 
-**Ulanish turlari (v1.1):** Internet (ngrok), **Bluetooth** (internetsiz, ~10 m), **SMS** (internetsiz, istalgan masofa).
+**Ulanish turlari:** **Avto** (o'zi tanlaydi: Redmi yaqin bo'lsa Bluetooth, bo'lmasa Internet), Internet (ngrok), **Bluetooth** (internetsiz, ~10 m), **SMS** (internetsiz, istalgan masofa).
 Bluetooth va SMS uchun Redmi'da **PultKoprik** ilovasi kerak — u buyruqni Termux'dagi (yoki uy Wi-Fi'dagi kompyuterdagi) `pult.py` ga uzatadi.
 
 ```
@@ -105,6 +105,30 @@ Tayyor buyruqlar: holat, batareya, fonar yoq/o'chir, tebranish, bildirishnoma, o
 | `PIN noto'g'ri yoki kod eskirgan` | PIN ni tekshiring; telefon soati muhim emas |
 | `blok: ko'p noto'g'ri PIN` | 5 ta xato PIN → 10 daqiqa blok. Kuting yoki serverni qayta yoqing |
 | `Internetga ruxsat berilmadi` | 1-bo'limdagi ilova ruxsatlarini sozlang |
+
+## 6f. v2.1: Bluetooth orqali internet
+
+Nokia C2-01 (S40) internetni boshqa telefondan Bluetooth orqali ololmaydi: menyusida bunday kirish nuqtasi yo'q, Redmi dagi
+"Bluetooth-modem" ham yordam bermaydi. Shuning uchun internetni **ilovaning o'zi** olib beradi: Nokia so'raydi, Redmi sahifani
+o'z interneti bilan ochib, matn va havolalarni Bluetooth orqali yuboradi. Nokia da SIM internet kerak emas.
+
+1. Redmi: Bluetooth ni yoqing, Nokia bilan bir marta bog'lang (juftlang), PultKoprik > **Yoqish**.
+2. Redmi, Termux: server yangi bo'lsin (`yangilash.sh`, 5-bo'lim).
+3. Nokia: NokiaPult > Sozlamalar > **Avto**, PIN > Saqlash. Redmi o'zi topiladi, qurilma tanlash shart emas.
+4. Nokia: bosh menyu > **Internet**. `0` - qidirish yoki sayt nomi (`kun.uz`).
+
+| Tugma | Ish |
+|---|---|
+| Joystik tepa/past | havola tanlash, surish; oxirida keyingi qism o'zi keladi |
+| O'rta tugma / 5 | havolani ochish |
+| 2/8, 4/6 | varaqlash, oldingi/keyingi qism |
+| 0, `*`, `#`, 1, 3 | qidirish, orqaga, bosh sahifa, sahifa boshi, yozuv kattaligi |
+
+- Faqat matn va havolalar: rasm, video, kirish (login) va forma yo'q. Opera Mini va Nokia brauzeri bu internetdan foydalana olmaydi.
+- Bosh sahifadagi saytlar: `pult-termux.json` > `brauzer` > `variants`.
+- **Avto** rejim yo'lni faqat buyruq yuborilishidan oldin almashtiradi, shuning uchun buyruq ikki marta bajarilmaydi.
+- Uy tarmog'i va telefonning ichki manzillari (127.0.0.1, 192.168...) brauzerdan ochilmaydi.
+- Sinov branch'idagi serverni o'rnatish: `curl -fsSL .../yangilash.sh | NP_BRANCH=branch-nomi sh`.
 
 ## 6e. v2.0: jonli pult, kuzatuv, AI va foydali vositalar
 

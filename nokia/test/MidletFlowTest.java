@@ -53,6 +53,9 @@ public class MidletFlowTest {
         throw new AssertionError("ro'yxatda yo'q: " + s + " " + l.items);
     }
 
+    /** Sozlamalardagi tartib. */
+    static final int AVTO = 0, BT = 1, NET = 2, SMS = 3;
+
     static ChoiceGroup mode(Form s) { return (ChoiceGroup) s.items.elementAt(0); }
     static TextField url(Form s) { return (TextField) s.items.elementAt(1); }
     static TextField pinF(Form s) { return (TextField) s.items.elementAt(2); }
@@ -145,7 +148,7 @@ public class MidletFlowTest {
     static void jonli(String pin) throws Exception {
         System.out.println("-- Jonli pult");
         D.current = menu;
-        menu.select(1);
+        tez("Jonli");
         waitFor("jonli pult ochildi, rasm keldi", () -> D.current instanceof Canvas && "Jonli pult".equals(title(D.current))
                 && hits("jonli") == 1 && live("busy").equals("false") && live("scrW").equals("1080"));
         check("avval ekran yoqiladi, butun ekran: " + lastArg("jonli"), "wake 0 0 0 0 1000 1000 240 302".equals(lastArg("jonli")));
@@ -194,14 +197,253 @@ public class MidletFlowTest {
         java.lang.reflect.Field f = PultMIDlet.class.getDeclaredField("readyNonce");
         f.setAccessible(true);
         f.set(app, "eskirgan");
-        menu.select(1);
+        tez("Jonli");
         waitFor("eskirgan nonce dan tiklandi", () -> hits("jonli") == h2 + 2 && live("busy").equals("false") && live("message").equals(""));
         c.fire("Pult");
     }
 
+    /** Bosh menyudagi tezkor oyna. */
+    static void tez(String name) { menu.select(indexOf(menu, "\u25b6 " + name)); }
+
+    // ---------------- Avto rejim va Internet oynasi (v2.1) ----------------
+
+    static Canvas web() { return (Canvas) get(app, "webCanvas"); }
+
+    static String webText() {
+        web()._paint();
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < web().last.texts.size(); i++) b.append(web().last.texts.elementAt(i)).append(' ');
+        return b.toString();
+    }
+
+    static int num(String f) { return ((Integer) get(web(), f)).intValue(); }
+
+    static boolean page(String title) {
+        web()._paint();
+        return title.equals(web().getTitle()) && !((Boolean) get(web(), "busy")).booleanValue();
+    }
+
+    static void shot(String name) throws Exception {
+        String dir = System.getProperty("rasmlar", "");
+        if (dir.length() == 0) return;
+        javax.microedition.lcdui.Font.real = true;
+        relayout();
+        java.awt.image.BufferedImage b = web()._shot();
+        javax.imageio.ImageIO.write(b, "png", new java.io.File(dir, name + ".png"));
+        javax.microedition.lcdui.Font.real = false;
+        relayout();
+        web()._paint();
+    }
+
+    static void relayout() throws Exception {
+        java.lang.reflect.Field f = web().getClass().getDeclaredField("laidWidth");
+        f.setAccessible(true);
+        f.setInt(web(), -1);
+    }
+
+    static void setField(String f, Object v) throws Exception {
+        java.lang.reflect.Field x = PultMIDlet.class.getDeclaredField(f);
+        x.setAccessible(true);
+        x.set(app, v);
+    }
+
+    /** "Matn" buyrug'i necha marta yuborilgani (Internet va Bluetooth birga). */
+    static int sent(BtBridgeSim sim, String cmd) { return hits(cmd) + btCount(sim, "c=" + cmd + "&"); }
+
+    static void avto(String port, String pin) throws Exception {
+        System.out.println("-- Avto rejim: Nokia da internet yo'q, faqat Bluetooth");
+        BtBridgeSim sim = new BtBridgeSim("http://127.0.0.1:" + port);
+        Connector.btPort = sim.port();
+        Connector.netDown = true;
+        setField("btAddr", "");
+        setField("btName", "");
+        D.current = menu;
+        Form s = openSettings();
+        check("qurilma tanlash shart emas: " + bt(s).getText(), "o'zi topadi".equals(bt(s).getText()));
+        mode(s).setSelectedIndex(AVTO, true);
+        D.lastAlert = null;
+        int web0 = Connector.log.size();
+        s.fire("Saqlash");
+        waitFor("Redmi o'zi topildi, ro'yxat Bluetooth orqali", () -> D.current == menu && menu.getTitle().equals("NokiaPult [BT]")
+                && "Redmi Note".equals(get(app, "btName")) && btCount(sim, "/api/list") == 1);
+        check("internetga umuman chiqilmadi", httpFrom(web0) == 0);
+
+        System.out.println("-- Internet oynasi Bluetooth orqali");
+        Canvas.H = 270;
+        tez("Internet");
+        waitFor("bosh sahifa", () -> D.current == web() && page("Internet") && webText().indexOf("sinov.uz") >= 0);
+        shot("1-bosh");
+        check("birinchi sayt tanlangan", num("sel") == 0);
+        web()._key(-5);
+        waitFor("sayt ochildi", () -> page("Sinov sayti") && webText().indexOf("Bosh xabar: O'zbekiston") >= 0);
+        shot("2-sayt");
+        web()._key(-2);
+        check("pastga - keyingi havola", num("sel") == 1);
+        web()._key(-2);
+        web()._key(-2);
+        check("oxirgi havolada qoladi", num("sel") == 2);
+        D.lastAlert = null;
+        web()._key(Canvas.KEY_NUM5);
+        waitFor("yo'q sahifa -> xato, sahifa joyida qoladi", () -> D.lastAlert != null && D.lastAlert.text.indexOf("404") > 0
+                && page("Sinov sayti") && num("sel") == 2);
+        web()._key(-1);
+        web()._key(-5);
+        waitFor("uzun maqola", () -> page("Uzun maqola") && webText().indexOf("1-abzas.") >= 0);
+        shot("3-maqola");
+        int parts = num("parts");
+        check("maqola qismlarga bo'lingan: " + parts, parts >= 2);
+        // pastga bosib boraverilsa, hamma matn ketma-ket o'qiladi va keyingi qismga o'tadi
+        int n = 0;
+        while (num("part") == 1 && n < 200) {
+            int top = num("top"), sel = num("sel");
+            web()._key(-2);
+            if (((Boolean) get(web(), "busy")).booleanValue()) break;
+            check1("har bosishda oldinga (" + n + ")", num("top") > top || num("sel") > sel);
+            n++;
+        }
+        waitFor("oxiridan keyingi qismga o'tdi (" + n + " bosish)", () -> page("Uzun maqola") && num("part") == 2 && num("top") == 0);
+        shot("4-qism2");
+        web()._key(-1);
+        waitFor("tepaga - oldingi qismning oxiri", () -> page("Uzun maqola") && num("part") == 1 && num("top") > 100);
+        web()._key(Canvas.KEY_NUM1);
+        check("1 - sahifa boshi", num("top") == 0);
+        web()._key(Canvas.KEY_NUM8);
+        check("8 - bir ekran pastga", num("top") > 200);
+        web()._key(Canvas.KEY_NUM6);
+        waitFor("6 - keyingi qism", () -> page("Uzun maqola") && num("part") == 2);
+        web()._key(Canvas.KEY_NUM3);
+        check("3 - yozuv kattalashdi", ((Boolean) get(web(), "big")).booleanValue() && num("rowH") == 21);
+        shot("5-katta");
+        web()._key(Canvas.KEY_NUM3);
+        int asked = btCount(sim, "c=brauzer");
+        web()._key(Canvas.KEY_STAR);
+        check("* - orqaga, o'sha joyga, so'rovsiz", num("part") == 1 && num("top") > 200 && btCount(sim, "c=brauzer") == asked);
+        web()._key(Canvas.KEY_STAR);
+        check("yana orqaga - sayt, tanlangan havola bilan", page("Sinov sayti") && num("sel") == 1);
+        web()._key(Canvas.KEY_NUM0);
+        waitFor("0 - manzil oynasi", () -> D.current instanceof TextBox && "Sayt yoki qidiruv".equals(title(D.current)));
+        ((TextBox) D.current).setString("terma jamoa");
+        ((TextBox) D.current).fire("Ochish");
+        waitFor("qidiruv natijalari", () -> D.current == web() && page("terma jamoa") && webText().indexOf("Topilgan xabar") >= 0);
+        shot("6-qidiruv");
+        web()._key(-5);
+        waitFor("natija ochildi", () -> page("Bosh xabar"));
+        ((Displayable) web()).fire("Yangilash");
+        waitFor("yangilash - o'sha manzil", () -> page("Bosh xabar") && btCount(sim, "a=http%3A%2F%2F") >= 1);
+        String[] head = (String[]) get(app, "webHead");
+        head[0] = "999"; // server qayta yongan: eski sahifa raqami yo'qolgan
+        web()._key(-5);
+        waitFor("eskirgan sahifa o'zi qayta ochildi", () -> page("Bosh xabar") && !((String[]) get(app, "webHead"))[0].equals("999"));
+        web()._key(Canvas.KEY_POUND);
+        waitFor("# - bosh sahifa", () -> page("Internet"));
+        ((Displayable) web()).fire("Tugmalar");
+        waitFor("tugmalar yordami", () -> "Tugmalar".equals(title(D.current)));
+        back();
+        check("yordamdan qaytdi", D.current == web());
+        for (int i = 0; i < 12 && D.current == web(); i++) web()._key(Canvas.KEY_STAR);
+        check("orqaga oxirida menyu", D.current == menu);
+        tez("Internet");
+        check("qayta ochilganda sahifa joyida", D.current == web() && web().getTitle() != null);
+        ((Displayable) web()).fire("Pult");
+        check("hammasi Bluetooth orqali: " + btCount(sim, "c=brauzer") + " so'rov, bitta ulanish",
+                hits("brauzer") == 0 && httpFrom(web0) == 0 && sim.socks.size() == 1);
+        Canvas.H = 320;
+
+        System.out.println("-- Avto rejim: Redmi uzoqlashdi -> Internet");
+        Connector.netDown = false;
+        sim.stop();
+        Connector.btPort = -1;
+        List g = group("Sinov");
+        int before = sent(sim, "salom");
+        g.select(indexOf(g, "Salom"));
+        waitFor("natija Internet orqali", () -> "Salom".equals(title(D.current)) && resultText().indexOf("salom dunyo") >= 0
+                && menu.getTitle().equals("NokiaPult [NET]"));
+        check("buyruq faqat bir marta yuborildi", sent(sim, "salom") == before + 1);
+        back();
+
+        System.out.println("-- Avto rejim: Redmi yana yaqinda -> Bluetooth");
+        BtBridgeSim sim2 = new BtBridgeSim("http://127.0.0.1:" + port);
+        Connector.btPort = sim2.port();
+        D.current = menu;
+        menu.fire("Yangilash");
+        waitFor("o'zi Bluetooth ga qaytdi", () -> D.current == menu && menu.getTitle().equals("NokiaPult [BT]"));
+        g = group("Sinov");
+        g.select(indexOf(g, "Salom"));
+        waitFor("natija yana Bluetooth orqali", () -> "Salom".equals(title(D.current)) && resultText().indexOf("salom dunyo") >= 0
+                && btCount(sim2, "c=salom&") == 1);
+        back();
+        // uzoq turib qolgan ulanish yopiladi, keyingi so'rov o'zi qayta ulanadi
+        set(PultMIDlet.class, "btIdleMs", 300);
+        waitFor("bo'sh turgan Bluetooth yopildi", () -> get(get(app, "bt"), "conn") == null);
+        set(PultMIDlet.class, "btIdleMs", 90000);
+        List g3 = g;
+        g.select(indexOf(g, "Salom"));
+        waitFor("qayta ulandi", () -> "Salom".equals(title(D.current)) && btCount(sim2, "c=salom&") == 2);
+        back();
+
+        System.out.println("-- Avto rejim: ikkalasi ham yo'q");
+        Connector.netDown = true;
+        sim2.stop();
+        Connector.btPort = -1;
+        D.lastAlert = null;
+        g3.select(indexOf(g3, "Salom"));
+        waitFor("xatoda ikkala sabab", () -> D.lastAlert != null && D.lastAlert.text.indexOf("Bluetooth: ") > 0
+                && D.lastAlert.text.indexOf("Internet: tarmoq yo'q") > 0 && D.lastAlert.text.indexOf("PultKoprik") > 0);
+        System.out.println("     " + D.lastAlert.text.replace('\n', '|'));
+        D.current = menu;
+        D.lastAlert = null;
+        tez("Internet");
+        web()._key(Canvas.KEY_POUND);
+        waitFor("brauzerda ham sabab ko'rinadi", () -> D.lastAlert != null && D.lastAlert.text.indexOf("Ulanib bo'lmadi") >= 0);
+        ((Displayable) web()).fire("Pult");
+        // serverda brauzer yo'q (eski server)
+        java.util.Vector all = (java.util.Vector) get(app, "commands");
+        java.util.Vector old = new java.util.Vector();
+        for (int i = 0; i < all.size(); i++) if (!((String[]) all.elementAt(i))[0].equals("brauzer")) old.addElement(all.elementAt(i));
+        setField("commands", old);
+        D.lastAlert = null;
+        tez("Internet");
+        waitFor("eski server -> yangilash kerakligi aytiladi", () -> D.lastAlert != null && D.lastAlert.text.indexOf("yangilang") > 0);
+        setField("commands", all);
+        Connector.netDown = false;
+        D.current = menu;
+    }
+
+    static void check1(String what, boolean ok) { if (!ok) throw new AssertionError(what); }
+
+    static int httpFrom(int start) {
+        int n = 0;
+        for (int i = start; i < Connector.log.size(); i++) if (Connector.log.elementAt(i).toString().startsWith("http")) n++;
+        return n;
+    }
+
+    /** v2.0 sozlamalari: tanlangan yo'l saqlanadi, ikkinchisi zaxira bo'ladi. */
+    static void eskiSozlama(String pin) throws Exception {
+        System.out.println("-- Eski versiyadan yangilanish");
+        int[] modes = {0, 1, 2};
+        int[] want = {3, 3, 2};
+        for (int i = 0; i < modes.length; i++) {
+            java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+            java.io.DataOutputStream o = new java.io.DataOutputStream(b);
+            o.writeUTF("http://a.uz");
+            o.writeUTF(pin);
+            o.writeInt(modes[i]);
+            o.writeUTF("001122334455");
+            o.writeUTF("Redmi Note");
+            o.writeUTF("+998901234567");
+            javax.microedition.rms.RecordStore.openRecordStore("pult", true).setRecord(1, b.toByteArray(), 0, b.size());
+            app = new PultMIDlet();
+            Connector.netDown = true;
+            app._start();
+            check("eski rejim " + modes[i] + " -> " + get(app, "mode") + ", yo'l " + get(app, "link"),
+                    get(app, "mode").equals(Integer.valueOf(want[i])) && (modes[i] == 2 || get(app, "link").equals(Integer.valueOf(modes[i])))
+                    && "001122334455".equals(get(app, "btAddr")) && "+998901234567".equals(get(app, "smsNumber")));
+        }
+    }
+
     static void musiqa() throws Exception {
         System.out.println("-- Musiqa pulti");
-        menu.select(4);
+        tez("Musiqa");
         waitFor("qo'shiq nomi", () -> D.current instanceof Canvas && "Musiqa pulti".equals(title(D.current))
                 && ((String[]) get(get(app, "musicCanvas"), "info"))[2].equals("Qo'shiq (info)"));
         Canvas c = (Canvas) D.current;
@@ -230,7 +472,7 @@ public class MidletFlowTest {
         ((Displayable) D.current).fire("Pult");
         waitFor("-> guruh", () -> D.current == g);
         D.current = menu;
-        menu.select(3);
+        tez("Aqlli");
         waitFor("aqlli buyruq tanlovi", () -> D.current instanceof List && "Aqlli buyruq".equals(title(D.current)));
         ((List) D.current).select(0);
         waitFor("aqlli natija", () -> "Aqlli buyruq".equals(title(D.current)) && resultText().equals("+ Fonar yoq: Fonar yoqildi"));
@@ -238,7 +480,16 @@ public class MidletFlowTest {
         waitFor("-> menyu", () -> D.current == menu);
     }
 
-    public static void main(String[] a) throws Exception {
+    public static void main(String[] a) {
+        try {
+            sinov(a);
+        } catch (Throwable e) {
+            e.printStackTrace(System.out);
+            System.exit(1); // ilovaning fon oqimlari testni osiltirib qo'ymasin
+        }
+    }
+
+    static void sinov(String[] a) throws Exception {
         final String port = a[0];
         final String pin = a[1];
         final String expectSms1 = a[2];
@@ -256,7 +507,8 @@ public class MidletFlowTest {
         Form s = (Form) D.current;
         check("JAR dagi standart manzil oldindan yozilgan", "standart.example.uz".equals(url(s).getString()));
         url(s).setString("");
-        check("3 ta rejim", mode(s).size() == 3 && mode(s).getSelectedIndex() == 0);
+        check("4 ta rejim, boshida Avto", mode(s).size() == 4 && mode(s).getSelectedIndex() == AVTO);
+        mode(s).setSelectedIndex(NET, true);
 
         D.lastAlert = null;
         pinF(s).setString(pin);
@@ -278,7 +530,7 @@ public class MidletFlowTest {
                 && title(D.current).startsWith("NokiaPult [NET]") && ((List) D.current).size() >= 5);
         menu = (List) D.current;
         System.out.println("     menyu: " + menu.items);
-        String[] top = {"Xabarlar", "Jonli pult", "AI suhbat", "Aqlli buyruq", "Musiqa pulti", "Kuzatuv: o'chiq"};
+        String[] top = {"Internet", "Xabarlar", "Jonli pult", "AI suhbat", "Aqlli buyruq", "Musiqa pulti", "Kuzatuv: o'chiq"};
         for (int i = 0; i < top.length; i++) {
             check("tezkor: " + top[i], menu.items.elementAt(i).toString().endsWith(" " + top[i]));
         }
@@ -422,7 +674,7 @@ public class MidletFlowTest {
         waitFor("AI -> menyu", () -> D.current == menu);
 
         System.out.println("-- Xabarlar");
-        menu.select(0);
+        tez("Xabarlar");
         waitFor("xabarlar ro'yxati", () -> D.current instanceof List && "Xabarlar (2):".equals(title(D.current))
                 && ((List) D.current).size() == 2);
         final List nl = (List) D.current;
@@ -462,7 +714,7 @@ public class MidletFlowTest {
         set(PultMIDlet.class, "watchMs", 500);
         int sounds = javax.microedition.lcdui.AlertType.sounds;
         menu.select(indexOf(menu, "\u25b6 Kuzatuv"));
-        waitFor("kuzatuv yoqildi", () -> menu.items.elementAt(5).toString().endsWith("Kuzatuv: yoqilgan"));
+        waitFor("kuzatuv yoqildi", () -> menu.items.elementAt(6).toString().endsWith("Kuzatuv: yoqilgan"));
         waitFor("yangi xabar Nokia da", () -> D.lastAlert != null && D.lastAlert.title.startsWith("Redmi: yangi xabar")
                 && "[Telegram] Ali: yangi xabar".equals(D.lastAlert.text));
         check("bir marta tebrandi va ovoz chiqdi", D.vibrations == 1 && javax.microedition.lcdui.AlertType.sounds == sounds + 1);
@@ -484,11 +736,12 @@ public class MidletFlowTest {
         bl.fire("Qidirish");
         waitFor("qidiruvdan keyin 2 ta", () -> D.current == bl && bl.size() == 2);
         bl.select(indexOf(bl, "Redmi Note"));
-        waitFor("tanlandi, rejim BT", () -> D.current == sf && mode(sf).getSelectedIndex() == 1
+        waitFor("tanlandi, rejim Avto", () -> D.current == sf && mode(sf).getSelectedIndex() == AVTO
                 && "Redmi Note".equals(bt(sf).getText()));
+        mode(sf).setSelectedIndex(BT, true);
         D.lastAlert = null;
         sf.fire("Tekshirish");
-        waitFor("BT ping", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Ulanish bor"));
+        waitFor("BT ping", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Ulanish bor (Bluetooth)"));
         waitFor("BT orqali menyu", () -> D.current == menu && menu.getTitle().indexOf("[BT]") > 0);
         List gb = group("Sinov");
         gb.select(indexOf(gb, "Salom"));
@@ -497,7 +750,7 @@ public class MidletFlowTest {
         check("ko'prik so'rovlari: " + sim.seen.size(), sim.seen.contains("GET /api/ping") && sim.seen.contains("GET /api/nonce"));
         check("xizmat qidiruvi keshlandi (" + DiscoveryAgent.searches + ")", DiscoveryAgent.searches == 1);
         D.current = menu;
-        menu.select(1);
+        tez("Jonli");
         waitFor("BT orqali jonli pult", () -> D.current instanceof Canvas && live("busy").equals("false") && live("message").equals("")
                 && btCount(sim, "c=jonli") >= 1);
         ((Canvas) D.current)._key(Canvas.KEY_NUM8);
@@ -512,10 +765,12 @@ public class MidletFlowTest {
         waitFor("ko'prik o'chiq -> xato", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Ulanib")
                 && D.lastAlert.text.indexOf("PultKoprik") > 0);
 
+        avto(port, pin);
+
         System.out.println("-- SMS rejimi");
         D.current = menu;
         s = openSettings();
-        mode(s).setSelectedIndex(2, true);
+        mode(s).setSelectedIndex(SMS, true);
         smsF(s).setString("998");
         D.lastAlert = null;
         s.fire("Saqlash");
@@ -541,7 +796,7 @@ public class MidletFlowTest {
         back();
         D.current = menu;
         D.lastAlert = null;
-        menu.select(2);
+        tez("AI suhbat");
         waitFor("SMS da AI oynasi yo'q", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Bu oyna faqat"));
         D.current = menu;
         D.lastAlert = null;
@@ -564,6 +819,7 @@ public class MidletFlowTest {
         back();
         back();
         menu.fire("Chiqish");
+        eskiSozlama(pin);
         check("Chiqish", MIDlet.destroyed);
 
         for (int i = 0; i < Connector.log.size(); i++) {

@@ -12,8 +12,9 @@ javac -nowarn -Xlint:-options -d "$OUT/core" src/uz/pult/PultCore.java test/Pult
 SIG=$(python3 -c "import sys;sys.path.insert(0,'../server');import pult;print(pult.sign('5829','9f1c','xabar',\"Salom o'rtoq\"))")
 java -cp "$OUT/core" PultCoreTest 5829 9f1c xabar "Salom o'rtoq" "$SIG"
 
-echo "== 2) MIDlet oqimi: Internet, Bluetooth, SMS (soxta lcdui/bt/sms + haqiqiy server)"
-javac -nowarn -Xlint:-options -d "$OUT/flow" $(find test/fake -name '*.java') src/uz/pult/*.java test/MidletFlowTest.java test/BtBridgeSim.java
+echo "== 2) MIDlet oqimi: Internet, Bluetooth, SMS, Avto, brauzer (soxta lcdui/bt/sms + haqiqiy server)"
+javac -nowarn -Xlint:-options -d "$OUT/flow" $(find test/fake -name '*.java') src/uz/pult/*.java test/MidletFlowTest.java test/BtBridgeSim.java test/WebCanvasTest.java
+java -Djava.awt.headless=true -cp "$OUT/flow" WebCanvasTest
 PORT=$(python3 -c "import socket;s=socket.socket();s.bind(('127.0.0.1',0));print(s.getsockname()[1])")
 PY=$(command -v python3)
 cat > "$OUT/test.json" <<EOF
@@ -41,10 +42,11 @@ cat > "$OUT/test.json" <<EOF
  "xabar_matn": {"title": "Xabar matni", "group": "~", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "xabar_matn", "{arg}"]},
  "ai_javob": {"title": "AI javob", "group": "~", "arg": true, "run": ["$PY", "$ROOT/test/fake_screen.py", "ai_javob", "{arg}"]},
  "kamera": {"title": "Kamera", "group": "Kamera va joy", "arg": true, "variants": ["orqa", "old"], "run": ["$PY", "$ROOT/test/fake_screen.py", "kamera", "{arg}"]},
- "aqlli": {"title": "Aqlli buyruq", "group": "AI yordamchi", "arg": true, "variants": ["Fonarni yoq"], "run": ["$PY", "$ROOT/test/fake_screen.py", "aqlli", "{arg}"]}
+ "aqlli": {"title": "Aqlli buyruq", "group": "AI yordamchi", "arg": true, "variants": ["Fonarni yoq"], "run": ["$PY", "$ROOT/test/fake_screen.py", "aqlli", "{arg}"]},
+ "brauzer": {"title": "Internet", "group": "~", "tool": "web", "arg": true, "variants": ["sinov.uz", "kun.uz"]}
 }}
 EOF
-python3 ../server/pult.py "$OUT/test.json" > "$OUT/server.log" 2>&1 &
+python3 test/web_server.py "$OUT/test.json" > "$OUT/server.log" 2>&1 &
 SPID=$!
 trap 'kill $SPID 2>/dev/null' EXIT
 i=0
@@ -53,4 +55,4 @@ until python3 -c "import urllib.request;urllib.request.urlopen('http://127.0.0.1
   sleep 0.1
 done
 SMS1=$(python3 -c "import hashlib;print('NP1 1 salom '+hashlib.sha1(b'qwerty77|sms|1|salom|').hexdigest()[:12])")
-java -cp "$OUT/flow" MidletFlowTest "$PORT" qwerty77 "$SMS1"
+java -Djava.awt.headless=true -Drasmlar="${RASMLAR:-}" -cp "$OUT/flow" MidletFlowTest "$PORT" qwerty77 "$SMS1"

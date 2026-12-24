@@ -28,12 +28,14 @@ import javax.microedition.rms.RecordStoreException;
 
 /** NokiaPult - Redmi va kompyuterni Nokia orqali boshqarish pulti (Internet, Bluetooth, SMS). */
 public final class PultMIDlet extends MIDlet
-        implements CommandListener, LiveCanvas.Sender, MusicCanvas.Sender {
+        implements CommandListener, LiveCanvas.Sender, MusicCanvas.Sender, WebCanvas.Sender {
 
     private static final String STORE = "pult";
     static final int MODE_NET = 0;
     static final int MODE_BT = 1;
     static final int MODE_SMS = 2;
+    /** Yo'lni ilova o'zi tanlaydi: Bluetooth bo'lsa Bluetooth, bo'lmasa Internet. */
+    static final int MODE_AUTO = 3;
 
     private static final int TASK_PING = 1;
     private static final int TASK_LIST = 2;
@@ -60,6 +62,7 @@ public final class PultMIDlet extends MIDlet
     static final String ID_MUSIC = "musiqa_pult";
     static final String ID_SMART = "aqlli";
     static final String ID_WATCH = "kuzat";
+    static final String ID_WEB = "brauzer";
     /** Menyuda ko'rsatilmaydigan (ichki) buyruqlar guruhi. */
     private static final String HIDDEN_GROUP = "~";
 
@@ -68,8 +71,23 @@ public final class PultMIDlet extends MIDlet
     static int watchMs = 25000;
     private static final long NONCE_MS = 90000L;
 
-    private static final String[] MODE_NAMES = {"Internet", "Bluetooth", "SMS"};
-    private static final String[] MODE_TAGS = {"NET", "BT", "SMS"};
+    /** Bluetooth oxirgi so'rovdan keyin shuncha ochiq turadi: keyingi sahifa va buyruq qayta ulanmasdan tez ketadi. */
+    static int btIdleMs = 90000;
+
+    private static final String[] MODE_NAMES = {"Internet", "Bluetooth", "SMS", "Avto"};
+    private static final String[] MODE_TAGS = {"NET", "BT", "SMS", "AVTO"};
+    /** Sozlamalardagi tartib. */
+    private static final int[] MODE_ORDER = {MODE_AUTO, MODE_BT, MODE_NET, MODE_SMS};
+    private static final String[] MODE_LABELS = {"Avto (o'zi tanlaydi)", "Faqat Bluetooth", "Faqat Internet", "SMS"};
+    private static final int SETTINGS_VERSION = 2;
+
+    /** Brauzer: sahifa qanday ochilyapti. */
+    private static final int WEB_NEW = 0;
+    private static final int WEB_NEXT = 1;
+    private static final int WEB_PREV = 2;
+    private static final int WEB_RELOAD = 3;
+    private static final int WEB_KEEP = 8;
+    private static final String BT_AUTO = "o'zi topadi";
     private static final String OTHER = "\u270e Boshqa (yozish)...";
 
     private Display display;
@@ -105,6 +123,12 @@ public final class PultMIDlet extends MIDlet
     private final Command cmdLiveType = new Command("Matn yozish", Command.SCREEN, 2);
     private final Command cmdLiveHelp = new Command("Tugmalar", Command.SCREEN, 3);
     private final Command cmdLiveList = new Command("Ekran ro'yxati", Command.SCREEN, 4);
+    private final Command cmdWebFind = new Command("Qidirish / sayt", Command.SCREEN, 1);
+    private final Command cmdWebHome = new Command("Bosh sahifa", Command.SCREEN, 2);
+    private final Command cmdWebReload = new Command("Yangilash", Command.SCREEN, 3);
+    private final Command cmdWebHelp = new Command("Tugmalar", Command.SCREEN, 4);
+    private final Command cmdWebExit = new Command("Pult", Command.SCREEN, 5);
+    private final Command cmdWebGo = new Command("Ochish", Command.OK, 1);
     private final Command cmdNotifRefresh = new Command("Yangilash", Command.SCREEN, 2);
 
     private SplashCanvas splash;
@@ -135,11 +159,20 @@ public final class PultMIDlet extends MIDlet
     private LiveCanvas liveCanvas;
     private MusicCanvas musicCanvas;
     private Form helpForm;
+    private WebCanvas webCanvas;
+    private TextBox webBox;
+    private Form webHelp;
     private List suggestList;
 
     private final Image[] icons = new Image[16];
 
-    private int mode = MODE_NET;
+    private int mode = MODE_AUTO;
+    /** Avto rejimda oxirgi ishlagan yo'l (MODE_BT yoki MODE_NET) va u shu safar tekshirilganmi. */
+    private volatile int link = MODE_BT;
+    private volatile boolean linkKnown;
+    private volatile boolean probing;
+    private long btUsedAt;
+    private Thread btCloser;
     private String baseUrl;
     private String pin = "";
     private String btAddr = "";
@@ -175,6 +208,13 @@ public final class PultMIDlet extends MIDlet
     // zanjir nonce
     private String readyNonce;
     private long readyAt;
+
+    // brauzer: hozirgi sahifa {hujjat, qism, jami, sarlavha, manzil}, matni va orqaga qaytish uchun oxirgi sahifalar
+    private String[] webHead;
+    private String webText = "";
+    private final Vector webHist = new Vector();
+    private volatile int webSeq;
+    private boolean bigFont;
 
     // kuzatuv
     private volatile boolean watchOn;
@@ -240,10 +280,12 @@ public final class PultMIDlet extends MIDlet
         if (mode == MODE_NET) {
             return baseUrl != null;
         }
-        if (mode == MODE_BT) {
-            return btAddr.length() > 0;
-        }
-        return PultCore.isPhoneValid(smsNumber);
+        return mode != MODE_SMS || PultCore.isPhoneValid(smsNumber);
+    }
+
+    /** So'rov ketadigan yo'l. */
+    private int way() {
+        return mode == MODE_AUTO ? link : mode;
     }
 
     // ---------------- UI ----------------
@@ -273,7 +315,7 @@ public final class PultMIDlet extends MIDlet
         if (k.indexOf("kamera") >= 0) {
             return 10;
         }
-        if (k.indexOf("internet") >= 0) {
+        if (k.indexOf("internet") >= 0 || k.equals(ID_WEB)) {
             return 11;
         }
         if (k.indexOf("eslatma") >= 0) {
@@ -335,12 +377,12 @@ public final class PultMIDlet extends MIDlet
 
         settingsForm = new Form("Sozlamalar");
         cgMode = new ChoiceGroup("Ulanish turi", ChoiceGroup.EXCLUSIVE);
-        for (int i = 0; i < MODE_NAMES.length; i++) {
-            cgMode.append(MODE_NAMES[i], null);
+        for (int i = 0; i < MODE_LABELS.length; i++) {
+            cgMode.append(MODE_LABELS[i], null);
         }
         tfUrl = new TextField("Server manzili (Internet)", "", 120, TextField.URL);
         tfPin = new TextField("PIN", "", 32, TextField.ANY | TextField.PASSWORD);
-        siBt = new StringItem("Bluetooth qurilma", "tanlanmagan");
+        siBt = new StringItem("Bluetooth qurilma", BT_AUTO);
         tfSms = new TextField("Telefon raqami (SMS)", "", 16, TextField.PHONENUMBER);
         settingsForm.append(cgMode);
         settingsForm.append(tfUrl);
@@ -348,7 +390,8 @@ public final class PultMIDlet extends MIDlet
         settingsForm.append(siBt);
         settingsForm.append(tfSms);
         settingsForm.append(new StringItem(null,
-                "Internet: abc.ngrok-free.dev. Bluetooth: Variantlar > Bluetooth qurilma. SMS: Redmi raqami."));
+                "Avto: Redmi yaqin bo'lsa Bluetooth, bo'lmasa Internet (abc.ngrok-free.dev). "
+                + "Bluetooth uchun ikkala telefonni bir marta bog'lang (juftlang) va Redmi da PultKoprik ni yoqing. SMS: Redmi raqami."));
         settingsForm.addCommand(cmdSave);
         settingsForm.addCommand(cmdPing);
         settingsForm.addCommand(cmdPickBt);
@@ -454,6 +497,28 @@ public final class PultMIDlet extends MIDlet
         helpForm.addCommand(cmdBack);
         helpForm.setCommandListener(this);
 
+        webCanvas = new WebCanvas(this);
+        webCanvas.addCommand(cmdWebFind);
+        webCanvas.addCommand(cmdWebHome);
+        webCanvas.addCommand(cmdWebReload);
+        webCanvas.addCommand(cmdWebHelp);
+        webCanvas.addCommand(cmdWebExit);
+        webCanvas.addCommand(cmdBack);
+        webCanvas.setCommandListener(this);
+
+        webBox = new TextBox("Sayt yoki qidiruv", "", 300, TextField.ANY);
+        webBox.addCommand(cmdWebGo);
+        webBox.addCommand(cmdBack);
+        webBox.setCommandListener(this);
+
+        webHelp = new Form("Tugmalar");
+        webHelp.append(new StringItem(null, "Joystik tepa/past - havola tanlash, surish\nO'rta tugma yoki 5 - ochish\n"
+                + "2/8 - varaqlash\n4/6 - oldingi/keyingi qism\n0 - qidirish yoki sayt nomi (kun.uz)\n* - orqaga\n"
+                + "# - bosh sahifa\n1 - sahifa boshi\n3 - yozuvni kattalashtirish\n"
+                + "Sahifani Redmi o'z interneti bilan olib beradi: faqat matn va havolalar, rasm va video yo'q."));
+        webHelp.addCommand(cmdBack);
+        webHelp.setCommandListener(this);
+
         suggestList = new List("AI taklifi", List.IMPLICIT);
         suggestList.setSelectCommand(cmdChoose);
         suggestList.addCommand(cmdBack);
@@ -467,7 +532,7 @@ public final class PultMIDlet extends MIDlet
     }
 
     private void showSettings() {
-        cgMode.setSelectedIndex(mode, true);
+        selectMode(mode);
         String shown = baseUrl;
         if (shown == null) {
             // JAR ichidagi standart manzil (faqat domen, PIN emas): qayta o'rnatilganda qayta yozmaslik uchun
@@ -475,12 +540,25 @@ public final class PultMIDlet extends MIDlet
         }
         tfUrl.setString(shown == null ? "" : shown);
         tfPin.setString(pin);
-        siBt.setText(btAddr.length() == 0 ? "tanlanmagan" : btName);
+        siBt.setText(btAddr.length() == 0 ? BT_AUTO : btName);
         tfSms.setString(smsNumber);
         if (isConfigured()) {
             settingsForm.addCommand(cmdBack);
         }
         display.setCurrent(settingsForm);
+    }
+
+    private void selectMode(int m) {
+        for (int i = 0; i < MODE_ORDER.length; i++) {
+            if (MODE_ORDER[i] == m) {
+                cgMode.setSelectedIndex(i, true);
+            }
+        }
+    }
+
+    private int chosenMode() {
+        int i = cgMode.getSelectedIndex();
+        return i < 0 ? MODE_AUTO : MODE_ORDER[i];
     }
 
     private String[] findCmd(String id) {
@@ -494,6 +572,9 @@ public final class PultMIDlet extends MIDlet
     }
 
     private String specialTitle(String id) {
+        if (ID_WEB.equals(id)) {
+            return "Internet";
+        }
         if (ID_SCREEN.equals(id)) {
             return "Redmi ekrani";
         }
@@ -522,11 +603,13 @@ public final class PultMIDlet extends MIDlet
     private void fillMenu() {
         menuList.deleteAll();
         menuEntries = new Vector();
-        String[] specials = {ID_NOTIF, ID_LIVE, ID_AI, ID_SMART, ID_MUSIC, ID_WATCH, ID_SCREEN, ID_IMAGE};
+        String[] specials = {ID_WEB, ID_NOTIF, ID_LIVE, ID_AI, ID_SMART, ID_MUSIC, ID_WATCH, ID_SCREEN, ID_IMAGE};
         boolean live = findCmd(ID_LIVE) != null;
         for (int i = 0; i < specials.length; i++) {
             boolean old = ID_SCREEN.equals(specials[i]) || ID_IMAGE.equals(specials[i]);
-            if (findCmd(specials[i]) != null && !(live && old)) { // jonli pult bor bo'lsa ular "Ekran" guruhida qoladi
+            // brauzer server eski bo'lsa ham ko'rinadi: bosilganda nima qilish kerakligi aytiladi
+            boolean has = findCmd(specials[i]) != null || ID_WEB.equals(specials[i]) && commands.size() > 0;
+            if (has && !(live && old)) { // jonli pult bor bo'lsa ular "Ekran" guruhida qoladi
                 menuEntries.addElement(new String[] {"S", specials[i]});
                 menuList.append(new StringBuffer("\u25b6 ").append(specialTitle(specials[i])).toString(),
                         icon(specials[i]));
@@ -541,7 +624,12 @@ public final class PultMIDlet extends MIDlet
             menuEntries.addElement(new String[] {"G", g});
             menuList.append(g, icon(g));
         }
-        StringBuffer t = new StringBuffer("NokiaPult [").append(MODE_TAGS[mode]).append(']');
+        updateMenuTitle();
+    }
+
+    private void updateMenuTitle() {
+        int m = mode == MODE_AUTO && linkKnown ? link : mode;
+        StringBuffer t = new StringBuffer("NokiaPult [").append(MODE_TAGS[m]).append(']');
         if (commands.size() == 0) {
             t.append(" bo'sh");
         }
@@ -731,6 +819,22 @@ public final class PultMIDlet extends MIDlet
             display.setCurrent(liveCanvas);
         } else if (d == musicCanvas) {
             display.setCurrent(menuList);
+        } else if (d == webCanvas) {
+            onWebCommand(c);
+        } else if (d == webHelp) {
+            display.setCurrent(webCanvas);
+        } else if (d == webBox) {
+            String t = webBox.getString().trim();
+            if (c == cmdWebGo && t.length() > 0) {
+                if (!textOk(t)) {
+                    showError(textRule(), webBox);
+                    return;
+                }
+                display.setCurrent(webCanvas);
+                web(t, WEB_NEW);
+            } else {
+                display.setCurrent(webCanvas);
+            }
         } else if (d == imageCanvas) {
             if (photo) {
                 if (c == cmdImgRefresh && lastCmd != null) {
@@ -754,7 +858,10 @@ public final class PultMIDlet extends MIDlet
                     btName = dev[0];
                     btAddr = dev[1];
                     siBt.setText(btName);
-                    cgMode.setSelectedIndex(MODE_BT, true);
+                    link = MODE_BT;
+                    if (chosenMode() == MODE_NET || chosenMode() == MODE_SMS) {
+                        selectMode(MODE_AUTO);
+                    }
                 }
                 display.setCurrent(settingsForm);
             } else if (c == cmdSearch) {
@@ -783,6 +890,8 @@ public final class PultMIDlet extends MIDlet
                 String[] cmd = findCmd(e[1]);
                 if (cmd != null) {
                     onCommandChosen(cmd);
+                } else if (ID_WEB.equals(e[1])) {
+                    showError("Bu oyna uchun Redmi dagi (Termux) serverni yangilang, keyin shu yerda Variantlar > Yangilash.", menuList);
                 }
             }
         } else if (c == cmdRefresh) {
@@ -802,12 +911,17 @@ public final class PultMIDlet extends MIDlet
     /** Buyruq tanlandi: maxsus oyna, variantlar, matn yoki darhol bajarish. */
     private void onCommandChosen(String[] cmd) {
         String id = cmd[0];
-        boolean special = ID_LIVE.equals(id) || ID_MUSIC.equals(id) || ID_WATCH.equals(id) || ID_SCREEN.equals(id) || ID_IMAGE.equals(id) || ID_AI.equals(id) || ID_NOTIF.equals(id);
+        boolean special = ID_WEB.equals(id) || ID_LIVE.equals(id) || ID_MUSIC.equals(id) || ID_WATCH.equals(id) || ID_SCREEN.equals(id) || ID_IMAGE.equals(id) || ID_AI.equals(id) || ID_NOTIF.equals(id);
         if (special && mode == MODE_SMS) {
             showError("Bu oyna faqat Internet yoki Bluetooth orqali ishlaydi", backFor(cmd));
             return;
         }
-        if (ID_LIVE.equals(id)) {
+        if (ID_WEB.equals(id)) {
+            display.setCurrent(webCanvas);
+            if (webHead == null) {
+                web("", WEB_NEW);
+            }
+        } else if (ID_LIVE.equals(id)) {
             display.setCurrent(liveCanvas);
             live("wake", 0, 0);
         } else if (ID_MUSIC.equals(id)) {
@@ -886,7 +1000,7 @@ public final class PultMIDlet extends MIDlet
             }
             startTask(TASK_DEVICES, null, "");
         } else if (c == cmdSave || c == cmdPing) {
-            int m = cgMode.getSelectedIndex();
+            int m = chosenMode();
             String u = PultCore.normalizeBase(tfUrl.getString());
             String p = tfPin.getString().trim();
             String s = tfSms.getString().trim();
@@ -898,13 +1012,20 @@ public final class PultMIDlet extends MIDlet
                 showError("Server manzilini kiriting", settingsForm);
                 return;
             }
-            if (m == MODE_BT && btAddr.length() == 0) {
-                showError("Avval Variantlar > Bluetooth qurilma dan Redmi ni tanlang", settingsForm);
+            if (m == MODE_AUTO && u == null && tfUrl.getString().trim().length() > 0) {
+                showError("Server manzili noto'g'ri. Internet kerak bo'lmasa, uni o'chirib qo'ying.", settingsForm);
                 return;
             }
             if (m == MODE_SMS && !PultCore.isPhoneValid(s)) {
                 showError("Telefon raqamini to'g'ri kiriting, masalan +998901234567", settingsForm);
                 return;
+            }
+            if (m != mode || !p.equals(pin)) {
+                linkKnown = false;
+                takeNonce();
+            }
+            if (u == null) {
+                link = MODE_BT;
             }
             mode = m;
             baseUrl = u;
@@ -1095,6 +1216,156 @@ public final class PultMIDlet extends MIDlet
         }
     }
 
+    // ---------------- Internet oynasi (matnli brauzer) ----------------
+
+    private void onWebCommand(Command c) {
+        if (c == cmdWebFind) {
+            webAddress();
+        } else if (c == cmdWebHome) {
+            webHome();
+        } else if (c == cmdWebReload) {
+            webReload();
+        } else if (c == cmdWebHelp) {
+            display.setCurrent(webHelp);
+        } else if (c == cmdWebExit) {
+            display.setCurrent(menuList);
+        } else {
+            webBack();
+        }
+    }
+
+    public void webAddress() {
+        webBox.setString("");
+        display.setCurrent(webBox);
+    }
+
+    public void webHome() {
+        web("", WEB_NEW);
+    }
+
+    private void webReload() {
+        if (webHead != null && webHead[4].length() == 0 && Integer.parseInt(webHead[2]) > 1) {
+            // manzili juda uzun sahifa: serverdagi nusxasi
+            web(new StringBuffer("@").append(webHead[0]).append(" p").append(webHead[1]).toString(), WEB_RELOAD);
+        } else {
+            web(webHead == null ? "" : webHead[4], WEB_RELOAD);
+        }
+    }
+
+    public void webFont(boolean big) {
+        bigFont = big;
+        saveSettings();
+    }
+
+    public void webLink(int number) {
+        if (webHead != null && number > 0) {
+            web(new StringBuffer("@").append(webHead[0]).append(' ').append(number).toString(), WEB_NEW);
+        }
+    }
+
+    public void webPart(int dir) {
+        if (webHead != null) {
+            int p = Integer.parseInt(webHead[1]) + dir;
+            web(new StringBuffer("@").append(webHead[0]).append(" p").append(p).toString(), dir > 0 ? WEB_NEXT : WEB_PREV);
+        }
+    }
+
+    /** Orqaga: yuklanayotgan bo'lsa bekor qiladi, keyin oldingi sahifa (xotiradan, darhol), oxirida menyu. */
+    public void webBack() {
+        if (webCanvas.isBusy()) {
+            webSeq++;
+            webCanvas.setBusy(false);
+            if (webHead != null) {
+                return;
+            }
+        }
+        Object[] h = null;
+        synchronized (webHist) {
+            if (webHist.size() > 0) {
+                h = (Object[]) webHist.lastElement();
+                webHist.removeElementAt(webHist.size() - 1);
+            }
+        }
+        if (h == null) {
+            display.setCurrent(menuList);
+        } else {
+            showWeb((String[]) h[0], (String) h[1], (int[]) h[2], false);
+        }
+    }
+
+    private void showWeb(String[] head, String text, int[] at, boolean bottom) {
+        webHead = head;
+        webText = text;
+        webCanvas.setTitle(head[3]);
+        webCanvas.setPage(text, Integer.parseInt(head[1]), Integer.parseInt(head[2]), at, bottom);
+    }
+
+    private void web(final String arg, final int how) {
+        webSeq++;
+        final int seq = webSeq;
+        webCanvas.setBusy(true);
+        new Thread(new Runnable() {
+            public void run() {
+                String r;
+                try {
+                    r = fastRun(ID_WEB, arg);
+                } catch (SecurityException e) {
+                    r = "ERR Ruxsat berilmadi. Ilova ruxsatlarida Tarmoq va Ulanish ga ruxsat bering.";
+                } catch (IOException e) {
+                    r = new StringBuffer("ERR Ulanib bo'lmadi: ").append(e.getMessage()).append(hint()).toString();
+                } catch (RuntimeException e) {
+                    r = new StringBuffer("ERR ").append(e.toString()).toString();
+                } finally {
+                    closeBtLater();
+                }
+                if (seq == webSeq) {
+                    webDone(how, r);
+                }
+            }
+        }).start();
+    }
+
+    private void webDone(int how, String r) {
+        String payload = PultCore.isOk(r) ? PultCore.stripCode(PultCore.okPayload(r)) : "";
+        String[] head = PultCore.webHead(payload);
+        webCanvas.setBusy(false);
+        if (head == null) {
+            String err = r != null && r.trim().startsWith("<") ? "Server o'rniga HTML sahifa keldi" : PultCore.errorText(r);
+            if (webHead != null && err.startsWith("sahifa eskirgan")) {
+                web(webHead[4], WEB_RELOAD); // server qayta yongan: sahifa manzili bo'yicha yana ochiladi
+            } else if (webHead == null) {
+                webCanvas.setPage(new StringBuffer("\u0004Sahifa ochilmadi\n").append(err).append("\n# - qayta urinish").toString(),
+                        1, 1, null, false);
+            } else if (display.getCurrent() == webCanvas) {
+                showError(err, webCanvas);
+            }
+            return;
+        }
+        if (webHead != null && how != WEB_RELOAD) {
+            keepWeb(how, head);
+        }
+        showWeb(head, PultCore.webBody(payload), null, how == WEB_PREV);
+    }
+
+    /** Hozirgi sahifani "orqaga" uchun saqlaydi. Oldingi qismga qaytilsa, yangi yozuv qo'shilmaydi. */
+    private void keepWeb(int how, String[] next) {
+        synchronized (webHist) {
+            if (how == WEB_PREV) {
+                if (webHist.size() > 0) {
+                    String[] h = (String[]) ((Object[]) webHist.lastElement())[0];
+                    if (h[0].equals(next[0]) && h[1].equals(next[1])) {
+                        webHist.removeElementAt(webHist.size() - 1);
+                    }
+                }
+                return;
+            }
+            webHist.addElement(new Object[] {webHead, webText, webCanvas.position()});
+            while (webHist.size() > WEB_KEEP) {
+                webHist.removeElementAt(0);
+            }
+        }
+    }
+
     // ---------------- jonli pult va musiqa (oynani to'smasdan) ----------------
 
     public void live(String op, int a, int b) {
@@ -1155,7 +1426,7 @@ public final class PultMIDlet extends MIDlet
                 liveOnce(job);
             }
         }
-        closeBt();
+        closeBtLater();
     }
 
     /** Avto rejim yoqilgan va jonli pult ochiq bo'lsa - kutib, navbatdagi "look". Aks holda null. */
@@ -1307,9 +1578,7 @@ public final class PultMIDlet extends MIDlet
                     signal(text);
                 }
             }
-            if (!bgActive()) {
-                closeBt();
-            }
+            closeBtLater();
             if (lost != watchLost) {
                 watchLost = lost;
                 updateWatchTitle();
@@ -1321,12 +1590,6 @@ public final class PultMIDlet extends MIDlet
                 }
                 waited += 500;
             }
-        }
-    }
-
-    private boolean bgActive() {
-        synchronized (bgLock) {
-            return bgBusy;
         }
     }
 
@@ -1417,9 +1680,7 @@ public final class PultMIDlet extends MIDlet
                 } catch (RuntimeException e) {
                     err = new StringBuffer("Kutilmagan xato: ").append(e.toString()).toString();
                 } finally {
-                    if (!bgActive()) {
-                        closeBt();
-                    }
+                    closeBtLater();
                 }
                 if (seq != requestSeq) {
                     return; // foydalanuvchi bekor qildi
@@ -1430,20 +1691,23 @@ public final class PultMIDlet extends MIDlet
     }
 
     private String hint() {
-        if (mode == MODE_BT) {
-            return "\nRedmi da Bluetooth va PultKoprik yoqilganini tekshiring.";
-        }
         if (mode == MODE_SMS) {
             return "\nBalans va raqamni tekshiring.";
         }
-        return "\nInternet, server va ngrok yoqilganini tekshiring.";
+        if (mode == MODE_NET) {
+            return "\nInternet, server va ngrok yoqilganini tekshiring.";
+        }
+        return "\nRedmi da Bluetooth va PultKoprik yoqilganini tekshiring.";
     }
 
-    private Transport transport() throws IOException {
-        if (mode == MODE_BT) {
+    private Transport transport(int way) throws IOException {
+        if (way == MODE_BT) {
             BtApi b = getBt();
             if (b == null) {
                 throw new IOException("Bu telefonda Java Bluetooth (JSR-82) yo'q");
+            }
+            if (btAddr.length() == 0) {
+                findRedmi(b);
             }
             b.setTarget(btAddr);
             return b;
@@ -1451,13 +1715,124 @@ public final class PultMIDlet extends MIDlet
         return new HttpTransport(baseUrl);
     }
 
+    /** Qurilma tanlanmagan: bog'langan telefonlar ichidan PultKoprik ishlayotganini topib, eslab qoladi. */
+    private void findRedmi(BtApi b) throws IOException {
+        synchronized (b) {
+            if (btAddr.length() > 0) {
+                return;
+            }
+            String[] d = b.locate();
+            btName = d[0];
+            btAddr = d[1];
+        }
+        saveSettings();
+    }
+
     /** Bluetooth bitta ulanishdan foydalanadi - so'rovlar navbat bilan; Internet da parallel. */
     private String send(Transport t, String path) throws IOException {
-        if (mode != MODE_BT) {
+        if (t != bt) {
             return t.get(path);
         }
         synchronized (t) {
             return t.get(path);
+        }
+    }
+
+    /**
+     * Yo'lni tanlab, bir martalik kod (nonce) oladi. Avto rejimda yo'l faqat shu yerda, buyruq yuborilishidan
+     * oldin almashadi - shuning uchun hech narsa ikki marta bajarilmaydi.
+     */
+    private Transport connect(String[] nonce) throws IOException {
+        if (mode != MODE_AUTO) {
+            Transport t = transport(mode);
+            nonce[0] = freshNonce(t);
+            return t;
+        }
+        int first = link;
+        StringBuffer why = new StringBuffer();
+        for (int k = 0; k < 2; k++) {
+            int w = k == 0 ? first : (first == MODE_BT ? MODE_NET : MODE_BT);
+            if (w == MODE_NET && baseUrl == null) {
+                continue; // server manzili kiritilmagan
+            }
+            String reason;
+            try {
+                Transport t = transport(w);
+                nonce[0] = freshNonce(t);
+                linked(w);
+                return t;
+            } catch (IOException e) {
+                reason = String.valueOf(e.getMessage());
+            } catch (SecurityException e) {
+                reason = "ruxsat berilmadi";
+            }
+            why.append('\n').append(MODE_NAMES[w]).append(": ").append(reason);
+        }
+        throw new IOException(why.toString());
+    }
+
+    /** Avto rejimda ishlagan yo'l eslab qolinadi. */
+    private void linked(int way) {
+        if (link != way || !linkKnown) {
+            boolean save = link != way;
+            link = way;
+            linkKnown = true;
+            updateMenuTitle();
+            if (save) {
+                saveSettings();
+            }
+        }
+    }
+
+    /** Internet orqali ishlayotganda Redmi yaqinda ekanini jim tekshiradi: topilsa Bluetooth ga o'tadi (internet sarflanmaydi). */
+    private void probeBt() {
+        if (mode != MODE_AUTO || link == MODE_BT || btAddr.length() == 0 || probing) {
+            return;
+        }
+        probing = true;
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    freshNonce(transport(MODE_BT));
+                    if (mode == MODE_AUTO) {
+                        linked(MODE_BT);
+                    }
+                } catch (IOException e) {
+                    // Redmi yaqinda emas - Internet da qolamiz
+                } catch (RuntimeException e) {
+                    // ruxsat berilmadi - Internet da qolamiz
+                } finally {
+                    probing = false;
+                    closeBtLater();
+                }
+            }
+        }).start();
+    }
+
+    /** Bluetooth ulanishini birozdan keyin yopadi: ketma-ket so'rovlar qayta ulanmasdan ketadi. */
+    private void closeBtLater() {
+        if (bt == null) {
+            return;
+        }
+        synchronized (bgLock) {
+            btUsedAt = System.currentTimeMillis();
+            if (btCloser != null) {
+                return;
+            }
+            btCloser = new Thread(new Runnable() {
+                public void run() {
+                    while (pause(1000)) {
+                        synchronized (bgLock) {
+                            if (System.currentTimeMillis() - btUsedAt >= btIdleMs) {
+                                btCloser = null;
+                                break;
+                            }
+                        }
+                    }
+                    closeBt();
+                }
+            });
+            btCloser.start();
         }
     }
 
@@ -1471,9 +1846,10 @@ public final class PultMIDlet extends MIDlet
     }
 
     private String freshNonce(Transport t) throws IOException {
-        String nonce = PultCore.parseNonce(send(t, "/api/nonce"));
+        String body = send(t, "/api/nonce");
+        String nonce = PultCore.parseNonce(body);
         if (nonce == null) {
-            throw new IOException("Server kod (nonce) bermadi");
+            throw new IOException(body != null && body.startsWith("ERR ") ? PultCore.errorText(body) : "server javob bermadi");
         }
         return nonce;
     }
@@ -1496,18 +1872,32 @@ public final class PultMIDlet extends MIDlet
      * Faqat jonli pult, musiqa va kuzatuv uchun (nonce eskirgan bo'lsa imzo rad etiladi va bir marta qaytariladi).
      */
     private String fastRun(String id, String arg) throws IOException {
-        Transport t = transport();
-        String nonce = takeNonce();
-        boolean cached = nonce != null;
+        String[] nonce = {takeNonce()};
+        boolean cached = nonce[0] != null;
+        String r;
         if (!cached) {
-            nonce = freshNonce(t);
-        }
-        String r = signedRun(t, id, arg, nonce);
-        if (cached && r != null && r.startsWith("ERR PIN")) {
-            r = signedRun(t, id, arg, freshNonce(t));
+            r = signedRun(connect(nonce), id, arg, nonce[0]);
+        } else {
+            try {
+                r = signedRun(transport(way()), id, arg, nonce[0]);
+            } catch (IOException e) {
+                if (mode != MODE_AUTO || !harmless(id, arg)) {
+                    throw e;
+                }
+                r = signedRun(connect(nonce), id, arg, nonce[0]); // aloqa uzildi: boshqa yo'ldan
+            }
+            if (r != null && r.startsWith("ERR PIN")) {
+                r = signedRun(connect(nonce), id, arg, nonce[0]);
+            }
         }
         keepNonce(PultCore.chainNonce(r));
         return PultCore.chainBody(r);
+    }
+
+    /** Takrorlansa ham hech narsani o'zgartirmaydigan so'rovlar. */
+    private static boolean harmless(String id, String arg) {
+        return ID_WEB.equals(id) || ID_WATCH.equals(id) || ID_LIVE.equals(id) && arg.startsWith("look")
+                || ID_MUSIC.equals(id) && "info".equals(arg);
     }
 
     private String signedRun(Transport t, String id, String arg, String nonce) throws IOException {
@@ -1528,17 +1918,21 @@ public final class PultMIDlet extends MIDlet
         if (mode == MODE_SMS) {
             return doSms(kind, cmd, arg);
         }
-        Transport t = transport();
+        if (kind == TASK_PING && mode == MODE_AUTO) {
+            link = MODE_BT; // "Tekshirish" da avval Bluetooth sinaladi
+        }
+        String[] nonce = new String[1];
+        Transport t = connect(nonce);
         if (kind == TASK_PING) {
             return send(t, "/api/ping");
         }
-        String nonce = freshNonce(t);
         if (kind == TASK_LIST) {
-            String sig = PultCore.sign(pin, nonce, "list", "");
-            return send(t, PultCore.listUrl("", nonce, sig));
+            String list = send(t, PultCore.listUrl("", nonce[0], PultCore.sign(pin, nonce[0], "list", "")));
+            probeBt();
+            return list;
         }
-        String sig = PultCore.sign(pin, nonce, cmd[0], arg);
-        return send(t, PultCore.runUrl("", cmd[0], arg, nonce, sig));
+        String sig = PultCore.sign(pin, nonce[0], cmd[0], arg);
+        return send(t, PultCore.runUrl("", cmd[0], arg, nonce[0], sig));
     }
 
     private String doSms(int kind, String[] cmd, String arg) throws IOException {
@@ -1617,7 +2011,7 @@ public final class PultMIDlet extends MIDlet
         } else if (kind == TASK_PING) {
             if (PultCore.isOk(body)) {
                 String t = mode == MODE_SMS ? PultCore.okPayload(body) : body.trim();
-                showInfo(new StringBuffer("Ulanish bor:\n").append(t).toString(), menuList);
+                showInfo(new StringBuffer("Ulanish bor (").append(MODE_NAMES[way()]).append("):\n").append(t).toString(), menuList);
                 if (mode != MODE_SMS) {
                     startTaskLater();
                 }
@@ -1688,7 +2082,10 @@ public final class PultMIDlet extends MIDlet
                 } catch (InterruptedException ignored) {
                     // davom etamiz
                 }
-                startTask(TASK_LIST, null, "");
+                Displayable cur = display.getCurrent();
+                if (cur == null || cur == menuList || cur instanceof Alert) { // boshqa oyna ochilgan bo'lsa xalaqit bermaydi
+                    startTask(TASK_LIST, null, "");
+                }
             }
         }).start();
     }
@@ -1736,6 +2133,7 @@ public final class PultMIDlet extends MIDlet
         } finally {
             closeQuietly(rs);
         }
+        webCanvas.setBig(bigFont);
         fillMenu();
     }
 
@@ -1747,10 +2145,21 @@ public final class PultMIDlet extends MIDlet
             baseUrl = PultCore.normalizeBase(u);
             // v1.1 maydonlari (v1.0 da yo'q - EOF bo'lsa standart qiymatlar qoladi)
             int m = in.readInt();
-            mode = (m >= MODE_NET && m <= MODE_SMS) ? m : MODE_NET;
+            mode = (m >= MODE_NET && m <= MODE_AUTO) ? m : MODE_AUTO;
             btAddr = in.readUTF();
             btName = in.readUTF();
             smsNumber = in.readUTF();
+            // v2.1 gacha Avto yo'q edi: eski tanlov birinchi yo'l bo'lib qoladi, ikkinchisi zaxira
+            if (mode != MODE_SMS && mode != MODE_AUTO) {
+                link = mode;
+                if (in.available() == 0) {
+                    mode = MODE_AUTO;
+                }
+            }
+            if (in.readInt() >= SETTINGS_VERSION) {
+                link = in.readInt() == MODE_NET ? MODE_NET : MODE_BT;
+                bigFont = in.readBoolean();
+            }
         } catch (IOException e) {
             // eski format yoki buzilgan - o'qilgan qismi qoladi
         }
@@ -1766,6 +2175,9 @@ public final class PultMIDlet extends MIDlet
             out.writeUTF(btAddr);
             out.writeUTF(btName);
             out.writeUTF(smsNumber);
+            out.writeInt(SETTINGS_VERSION);
+            out.writeInt(link);
+            out.writeBoolean(bigFont);
             putRecord(1, bos.toByteArray());
         } catch (IOException e) {
             showError("Sozlamani saqlab bo'lmadi", settingsForm);

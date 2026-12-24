@@ -115,7 +115,7 @@ jobs:
         run: |
           mkdir -p reports
           set +e
-          (cd server && python3 -m unittest -v test_pult.py test_vositalar.py) > reports/server-tests.txt 2>&1
+          (cd server && python3 -m unittest -v test_pult.py test_vositalar.py test_brauzer.py) > reports/server-tests.txt 2>&1
           S1=$?
           sh nokia/test/run_tests.sh > reports/nokia-tests.txt 2>&1
           S2=$?

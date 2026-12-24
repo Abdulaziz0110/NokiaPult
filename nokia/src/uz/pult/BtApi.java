@@ -13,4 +13,7 @@ public interface BtApi extends Transport {
 
     /** Qurilmalar: har biri String[2] {nomi, manzil}. inquiry=true - atrofni qidirish (~10 s). */
     Vector devices(boolean inquiry) throws IOException;
+
+    /** Bog'langan (juftlangan) telefonlar ichidan PultKoprik ishlayotganini topadi: {nomi, manzil}. */
+    String[] locate() throws IOException;
 }

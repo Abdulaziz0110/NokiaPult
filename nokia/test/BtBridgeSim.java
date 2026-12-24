@@ -17,6 +17,7 @@ public class BtBridgeSim implements Runnable {
     final ServerSocket ss;
     final String target;
     final Vector seen = new Vector();
+    final Vector socks = new Vector();
     volatile boolean alive = true;
 
     BtBridgeSim(String target) throws Exception {
@@ -29,12 +30,18 @@ public class BtBridgeSim implements Runnable {
 
     int port() { return ss.getLocalPort(); }
 
-    void stop() throws Exception { alive = false; ss.close(); }
+    /** Redmi uzoqlashdi: ochiq ulanishlar ham uziladi. */
+    void stop() throws Exception {
+        alive = false;
+        ss.close();
+        for (int i = 0; i < socks.size(); i++) ((Socket) socks.elementAt(i)).close();
+    }
 
     public void run() {
         while (alive) {
             try {
                 final Socket s = ss.accept();
+                socks.addElement(s);
                 new Thread(() -> serve(s)).start();
             } catch (Exception e) {
                 return;

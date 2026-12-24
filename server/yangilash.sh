@@ -11,9 +11,18 @@ if [ -f pult-termux.json ]; then
   OLD=$(cat pult-termux.json)
 fi
 echo "Yuklanmoqda..."
-curl -sSL -o NokiaPult-server.zip "$URL"
-unzip -o -q NokiaPult-server.zip
-rm -f NokiaPult-server.zip
+if [ -n "$NP_BRANCH" ]; then
+  # sinov: hali asosiy versiyaga qo'shilmagan branch (NP_BRANCH=nomi)
+  curl -fsSL -o .sinov.zip "https://codeload.github.com/Abdulaziz0110/NokiaPult/zip/refs/heads/$NP_BRANCH"
+  rm -rf .sinov
+  unzip -o -q .sinov.zip '*/server/*' -d .sinov
+  cp -r .sinov/*/server/. .
+  rm -rf .sinov .sinov.zip
+else
+  curl -fsSL -o NokiaPult-server.zip "$URL"
+  unzip -o -q NokiaPult-server.zip
+  rm -f NokiaPult-server.zip
+fi
 if [ -n "$OLD" ]; then
   printf '%s' "$OLD" > .eski-sozlama.json
   python - <<'PY'

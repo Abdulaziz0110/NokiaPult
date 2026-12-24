@@ -1,5 +1,18 @@
 # NokiaPult — STATUS
 
+> **v2.1 (2026-12-24): Avto rejim va Bluetooth orqali internet**
+>
+> VERIFIED (avtomatik test): server 72 test (15 tasi brauzer: sahifa, havola, qismlar, kodirovka, gzip, yo'naltirish, qidiruv, RSS,
+> ichki manzillarni to'sish, buzuq HTML); Nokia oqimi 205 qadam (Redmi ni o'zi topish, Bluetooth orqali brauzer, Bluetooth uzilganda
+> Internet ga va qaytib o'tish, buyruq bir marta bajarilishi, eski sozlamadan yangilanish); Internet oynasi 3000 tasodifiy sahifada.
+> Kun.uz, Gazeta.uz, Daryo.uz va qidiruv haqiqiy internetda server qismi bilan ochib ko'rildi.
+>
+> IMPLEMENTED-UNVERIFIED (haqiqiy qurilmada sinalmagan): Nokia C2-01 va Redmi orasida haqiqiy Bluetooth orqali sahifa ochish, tezligi,
+> 90 soniya ochiq turgan ulanishning batareyaga ta'siri, Nokia da WebCanvas ko'rinishi va tugma kodlari.
+>
+> NOT-IMPLEMENTED: rasm, video, saytga kirish (login), forma to'ldirish, fayl yuklab olish; Opera Mini va boshqa ilovalarga Bluetooth
+> orqali internet (S40 da imkonsiz).
+
 > **v2.0 (2026-12-22)**
 >
 > VERIFIED (avtomatik test): server 57 test (ob-havo, kurs, yangilik, wiki, kalkulyator, yozuv, eslatma, kuzatuv, AI agent

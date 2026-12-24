@@ -54,11 +54,15 @@ public final class BtLink implements BtApi, DiscoveryListener {
     // ---------------- Transport ----------------
 
     public String get(String path) throws IOException {
+        boolean known = conn != null || cachedUrl != null && cachedFor.equals(target);
         try {
             return exchange(path);
         } catch (IOException first) {
-            // ulanish uzilgan yoki kanal o'zgargan bo'lishi mumkin - qayta qidirib bir marta urinamiz
             close();
+            if (!known) {
+                throw first; // hozirgina qidirildi: qayta qidirish faqat kutishni cho'zadi
+            }
+            // ulanish uzilgan yoki kanal o'zgargan bo'lishi mumkin - qayta qidirib bir marta urinamiz
             cachedUrl = null;
             return exchange(path);
         }
@@ -158,7 +162,7 @@ public final class BtLink implements BtApi, DiscoveryListener {
     }
 
     private String findServiceUrl(String address) throws IOException {
-        DiscoveryAgent agent = LocalDevice.getLocalDevice().getDiscoveryAgent();
+        DiscoveryAgent agent = agent();
         synchronized (lock) {
             searchDone = false;
             foundUrl = null;
@@ -185,13 +189,36 @@ public final class BtLink implements BtApi, DiscoveryListener {
         }
     }
 
-    public Vector devices(boolean inquiry) throws IOException {
-        DiscoveryAgent agent;
+    private static DiscoveryAgent agent() throws IOException {
         try {
-            agent = LocalDevice.getLocalDevice().getDiscoveryAgent();
+            return LocalDevice.getLocalDevice().getDiscoveryAgent();
         } catch (BluetoothStateException e) {
-            throw new IOException("Bluetooth o'chiq. Telefon sozlamalarida yoqing.");
+            throw new IOException("Nokia da Bluetooth o'chiq. Telefon sozlamalarida yoqing.");
         }
+    }
+
+    public String[] locate() throws IOException {
+        Vector list = new Vector();
+        addAll(agent().retrieveDevices(DiscoveryAgent.PREKNOWN), list, new Vector());
+        if (list.size() == 0) {
+            throw new IOException("bog'langan telefon yo'q. Nokia va Redmi ni Bluetooth da bir marta bog'lang (juftlang)");
+        }
+        IOException why = null;
+        for (int i = 0; i < list.size(); i++) {
+            String[] d = (String[]) list.elementAt(i);
+            try {
+                cachedUrl = findServiceUrl(d[1]);
+                cachedFor = d[1];
+                return d;
+            } catch (IOException e) {
+                why = e;
+            }
+        }
+        throw list.size() == 1 ? why : new IOException("bog'langan telefonlarda PultKoprik topilmadi");
+    }
+
+    public Vector devices(boolean inquiry) throws IOException {
+        DiscoveryAgent agent = agent();
         Vector result = new Vector();
         Vector addrs = new Vector();
         addAll(agent.retrieveDevices(DiscoveryAgent.PREKNOWN), result, addrs);

@@ -179,6 +179,15 @@ public class PultCoreTest {
         eq("music sessiyasiz", "[-, 30, , , ]", java.util.Arrays.toString(PultCore.musicInfo("ST - 30")));
         eq("music xato", null, PultCore.musicInfo("kod=0\nxato"));
 
+        // brauzer
+        eq("web bosh", "[7, 2, 5, Kun.uz - xabar, http://kun.uz/a b]",
+                java.util.Arrays.toString(PultCore.webHead("W 7 2 5\tKun.uz - xabar\thttp://kun.uz/a b\nmatn\nW 1")));
+        eq("web matn", "matn\nW 1", PultCore.webBody("W 7 2 5\tSarlavha\t\nmatn\nW 1"));
+        eq("web manzilsiz", "[7, 1, 1, S, ]", java.util.Arrays.toString(PultCore.webHead("W 7 1 1\tS\t\n")));
+        eq("web boshqa javob", null, PultCore.webHead("Ob-havo: 5"));
+        eq("web buzuq", null, PultCore.webHead("W 7 0 1\tS\t\nx"));
+        eq("web bo'sh", null, PultCore.webHead(""));
+
         // oxirgi argumentlar
         java.util.Hashtable ht = new java.util.Hashtable();
         ht.put("taksi", "uy business");
