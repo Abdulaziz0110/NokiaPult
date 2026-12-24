@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")"
 PROGUARD_JAR="${PROGUARD_JAR:-../../tools/proguard-7.6.1/lib/proguard.jar}"
-VER="2.1.0"
+VER="2.1.1"
 PULT_URL="${PULT_URL:-graceful-fragment-deeply.ngrok-free.dev}"
 B=build
 rm -rf "$B" dist

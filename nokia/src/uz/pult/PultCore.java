@@ -547,6 +547,24 @@ public final class PultCore {
         return payload.startsWith("kod=0\n") ? payload.substring(6) : payload;
     }
 
+    /** "aa:bb:cc:dd:ee:ff" (ajratgichsiz, bo'sh joy yoki chiziqcha bilan ham) -> "AABBCCDDEEFF"; noto'g'ri bo'lsa null. */
+    public static String btAddress(String s) {
+        StringBuffer b = new StringBuffer();
+        for (int i = 0; s != null && i < s.length(); i++) {
+            char c = Character.toUpperCase(s.charAt(i));
+            if (c == 'O') {
+                c = '0'; // Nokia klaviaturasida ko'p adashtiriladi, manzilda O harfi bo'lmaydi
+            }
+            if (c >= '0' && c <= '9' || c >= 'A' && c <= 'F') {
+                b.append(c);
+            } else if (c != ':' && c != ' ' && c != '-' && c != '.') {
+                return null;
+            }
+        }
+        String a = b.toString();
+        return a.length() == 12 && !a.equals("000000000000") && !a.equals("020000000000") ? a : null;
+    }
+
     // ---------------- brauzer ----------------
 
     /** "W hujjat qism jami TAB sarlavha TAB manzil" -> {hujjat, qism, jami, sarlavha, manzil}; boshqa javob - null. */

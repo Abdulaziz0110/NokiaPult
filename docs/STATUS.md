@@ -1,5 +1,10 @@
 # NokiaPult — STATUS
 
+> **v2.1.1 (2026-12-24):** haqiqiy Nokia C2-01 da sinovdan topildi: JSR-82 bor va ishlaydi, lekin bog'langan Redmi ro'yxatda chiqmadi va
+> yashirin Redmi qidiruvda topilmadi. Qo'shildi: Saqlash bosilganda atrofni o'zi qidirish, Bluetooth manzilini qo'lda yozish, aniq
+> ko'rsatmalar. VERIFIED: soxta "ko'rsatmaydigan" telefon bilan oqim testi (217 qadam), PultCore 123 test.
+> IMPLEMENTED-UNVERIFIED: shu yo'llarning haqiqiy C2-01 va Redmi orasida ulanishi.
+
 > **v2.1 (2026-12-24): Avto rejim va Bluetooth orqali internet**
 >
 > VERIFIED (avtomatik test): server 72 test (15 tasi brauzer: sahifa, havola, qismlar, kodirovka, gzip, yo'naltirish, qidiruv, RSS,

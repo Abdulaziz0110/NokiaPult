@@ -39,7 +39,9 @@ public final class BtLink implements BtApi, DiscoveryListener {
 
     // qidiruv holati
     private final Vector found = new Vector();
+    private final Vector phones = new Vector();
     private boolean inquiryDone;
+    private int inquiryCode;
     private boolean searchDone;
     private String foundUrl;
     private int searchCode;
@@ -183,9 +185,9 @@ public final class BtLink implements BtApi, DiscoveryListener {
                 return foundUrl;
             }
             if (searchCode == SERVICE_SEARCH_DEVICE_NOT_REACHABLE) {
-                throw new IOException("Telefon topilmadi (Bluetooth yoqilganmi, yaqinmi?)");
+                throw new IOException("Redmi javob bermadi (Bluetooth yoqilganmi, yaqinmi, manzil to'g'rimi?)");
             }
-            throw new IOException("Telefonda PultKoprik ishlamayapti (xizmat topilmadi)");
+            throw new IOException("Redmi da PultKoprik > Ko'prik xizmati yoqilmagan");
         }
     }
 
@@ -198,10 +200,19 @@ public final class BtLink implements BtApi, DiscoveryListener {
     }
 
     public String[] locate() throws IOException {
+        DiscoveryAgent agent = agent();
         Vector list = new Vector();
-        addAll(agent().retrieveDevices(DiscoveryAgent.PREKNOWN), list, new Vector());
+        Vector addrs = new Vector();
+        addAll(agent.retrieveDevices(DiscoveryAgent.PREKNOWN), list, addrs);
+        addAll(agent.retrieveDevices(DiscoveryAgent.CACHED), list, addrs);
         if (list.size() == 0) {
-            throw new IOException("bog'langan telefon yo'q. Nokia va Redmi ni Bluetooth da bir marta bog'lang (juftlang)");
+            // ba'zi Nokia lar bog'langan telefonlarni Java ga bermaydi: atrofdagi ko'rinadigan telefonlar qidiriladi
+            inquire(agent);
+            addAll(copy(phones), list, addrs);
+        }
+        if (list.size() == 0) {
+            throw new IOException("Redmi ko'rinmadi. Redmi da PultKoprik > Ko'rinadigan qilish ni bosib, qayta urining. "
+                    + "Yoki Sozlamalar > Bluetooth qurilma > Manzilni yozish");
         }
         IOException why = null;
         for (int i = 0; i < list.size(); i++) {
@@ -224,34 +235,48 @@ public final class BtLink implements BtApi, DiscoveryListener {
         addAll(agent.retrieveDevices(DiscoveryAgent.PREKNOWN), result, addrs);
         addAll(agent.retrieveDevices(DiscoveryAgent.CACHED), result, addrs);
         if (inquiry) {
-            synchronized (lock) {
-                found.removeAllElements();
-                inquiryDone = false;
-            }
-            agent.startInquiry(DiscoveryAgent.GIAC, this);
-            long end = System.currentTimeMillis() + INQUIRY_TIMEOUT;
-            synchronized (lock) {
-                while (!inquiryDone && System.currentTimeMillis() < end) {
-                    try {
-                        lock.wait(500);
-                    } catch (InterruptedException e) {
-                        break;
-                    }
-                }
-            }
-            if (!inquiryDone) {
-                agent.cancelInquiry(this);
-            }
-            RemoteDevice[] arr;
-            synchronized (lock) {
-                arr = new RemoteDevice[found.size()];
-                for (int i = 0; i < arr.length; i++) {
-                    arr[i] = (RemoteDevice) found.elementAt(i);
-                }
-            }
-            addAll(arr, result, addrs);
+            close(); // ochiq ulanish atrofni qidirishga xalaqit beradi
+            inquire(agent);
+            addAll(copy(found), result, addrs);
         }
         return result;
+    }
+
+    /** Atrofdagi ko'rinadigan qurilmalar: hammasi found ga, telefonlar phones ga yig'iladi. */
+    private void inquire(DiscoveryAgent agent) throws IOException {
+        synchronized (lock) {
+            found.removeAllElements();
+            phones.removeAllElements();
+            inquiryDone = false;
+            inquiryCode = INQUIRY_COMPLETED;
+        }
+        agent.startInquiry(DiscoveryAgent.GIAC, this);
+        long end = System.currentTimeMillis() + INQUIRY_TIMEOUT;
+        synchronized (lock) {
+            while (!inquiryDone && System.currentTimeMillis() < end) {
+                try {
+                    lock.wait(500);
+                } catch (InterruptedException e) {
+                    break;
+                }
+            }
+        }
+        if (!inquiryDone) {
+            agent.cancelInquiry(this);
+        }
+        if (inquiryCode == INQUIRY_ERROR && found.size() == 0) {
+            throw new IOException("Nokia atrofni qidira olmadi. Bluetooth ni o'chirib yoqing va qayta urining");
+        }
+    }
+
+    private RemoteDevice[] copy(Vector v) {
+        synchronized (lock) {
+            RemoteDevice[] arr = new RemoteDevice[v.size()];
+            for (int i = 0; i < arr.length; i++) {
+                arr[i] = (RemoteDevice) v.elementAt(i);
+            }
+            return arr;
+        }
     }
 
     private static void addAll(RemoteDevice[] arr, Vector result, Vector addrs) {
@@ -282,12 +307,16 @@ public final class BtLink implements BtApi, DiscoveryListener {
     public void deviceDiscovered(RemoteDevice btDevice, DeviceClass cod) {
         synchronized (lock) {
             found.addElement(btDevice);
+            if (cod == null || cod.getMajorDeviceClass() == 0x200) {
+                phones.addElement(btDevice);
+            }
         }
     }
 
     public void inquiryCompleted(int discType) {
         synchronized (lock) {
             inquiryDone = true;
+            inquiryCode = discType;
             lock.notifyAll();
         }
     }

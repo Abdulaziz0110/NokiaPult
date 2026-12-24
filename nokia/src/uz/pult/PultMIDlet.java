@@ -186,6 +186,7 @@ public final class PultMIDlet extends MIDlet
     private Vector groupCmds = new Vector();
     private String currentGroup = "";
     private Vector btDevices = new Vector();
+    private TextBox btBox;
     private String[] pendingCmd;
     private String[] lastCmd;
     private String lastArg = "";
@@ -421,6 +422,11 @@ public final class PultMIDlet extends MIDlet
         resultForm.addCommand(cmdBack);
         resultForm.addCommand(cmdAgain);
         resultForm.setCommandListener(this);
+
+        btBox = new TextBox("Redmi Bluetooth manzili", "", 20, TextField.ANY);
+        btBox.addCommand(cmdSave);
+        btBox.addCommand(cmdBack);
+        btBox.setCommandListener(this);
 
         btList = new List("Bluetooth qurilmalar", List.IMPLICIT);
         btList.setSelectCommand(cmdChoose);
@@ -819,6 +825,17 @@ public final class PultMIDlet extends MIDlet
             display.setCurrent(liveCanvas);
         } else if (d == musicCanvas) {
             display.setCurrent(menuList);
+        } else if (d == btBox) {
+            if (c != cmdSave) {
+                display.setCurrent(btList);
+                return;
+            }
+            String a = PultCore.btAddress(btBox.getString());
+            if (a == null) {
+                showError("Manzil 12 ta belgi: 0-9 raqam va A-F harf. Masalan 5C40714AB2F0", btBox);
+            } else {
+                chooseBt("Redmi", a);
+            }
         } else if (d == webCanvas) {
             onWebCommand(c);
         } else if (d == webHelp) {
@@ -855,20 +872,34 @@ public final class PultMIDlet extends MIDlet
                 int i = btList.getSelectedIndex();
                 if (i >= 0 && i < btDevices.size()) {
                     String[] dev = (String[]) btDevices.elementAt(i);
-                    btName = dev[0];
-                    btAddr = dev[1];
-                    siBt.setText(btName);
-                    link = MODE_BT;
-                    if (chosenMode() == MODE_NET || chosenMode() == MODE_SMS) {
-                        selectMode(MODE_AUTO);
-                    }
+                    chooseBt(dev[0], dev[1]);
+                } else if (i == btDevices.size()) {
+                    startTask(TASK_INQUIRY, null, "");
+                } else {
+                    btBox.setString(btAddr);
+                    display.setCurrent(btBox);
                 }
-                display.setCurrent(settingsForm);
             } else if (c == cmdSearch) {
                 startTask(TASK_INQUIRY, null, "");
             } else {
                 display.setCurrent(settingsForm);
             }
+        }
+    }
+
+    /** Redmi tanlandi: PIN kiritilgan bo'lsa darhol saqlab ulanadi. */
+    private void chooseBt(String name, String addr) {
+        btName = name;
+        btAddr = addr;
+        siBt.setText(btName);
+        link = MODE_BT;
+        if (chosenMode() == MODE_NET || chosenMode() == MODE_SMS) {
+            selectMode(MODE_AUTO);
+        }
+        if (tfPin.getString().trim().length() >= 4) {
+            onSettingsCommand(cmdSave);
+        } else {
+            display.setCurrent(settingsForm);
         }
     }
 
@@ -1661,7 +1692,7 @@ public final class PultMIDlet extends MIDlet
         } else if (kind == TASK_DEVICES) {
             waitText.setText("Bluetooth qurilmalar...");
         } else if (kind == TASK_INQUIRY) {
-            waitText.setText("Atrofdagi qurilmalar qidirilmoqda (10-30 s)...");
+            waitText.setText("Qidirilmoqda (10-30 s)...\nRedmi ko'rinadigan bo'lsin: PultKoprik > Ko'rinadigan qilish");
         } else {
             waitText.setText(new StringBuffer("Tekshirilmoqda: ").append(MODE_NAMES[mode]).toString());
         }
@@ -1979,9 +2010,11 @@ public final class PultMIDlet extends MIDlet
             for (int i = 0; i < btDevices.size(); i++) {
                 btList.append(((String[]) btDevices.elementAt(i))[0], null);
             }
-            if (btDevices.size() == 0) {
-                showError("Qurilma yo'q. Avval Nokia va Redmi ni Bluetooth orqali bog'lang (juftlang) yoki 'Qidirish' ni bosing.",
-                        btList);
+            btList.append("+ Qidirish", null);
+            btList.append("+ Manzilni yozish", null);
+            if (btDevices.size() == 0 && kind == TASK_INQUIRY) {
+                showError("Redmi ko'rinmadi. Redmi da PultKoprik > Ko'rinadigan qilish ni bosing, keyin Qidirish. "
+                        + "Bo'lmasa: Manzilni yozish.", btList);
             } else {
                 display.setCurrent(btList);
             }

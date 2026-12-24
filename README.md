@@ -114,7 +114,9 @@ o'z interneti bilan ochib, matn va havolalarni Bluetooth orqali yuboradi. Nokia 
 
 1. Redmi: Bluetooth ni yoqing, Nokia bilan bir marta bog'lang (juftlang), PultKoprik da **Ko'prik xizmati** ni yoqing.
 2. Redmi, Termux: server yangi bo'lsin (`yangilash.sh`, 5-bo'lim).
-3. Nokia: NokiaPult > Sozlamalar > **Avto**, PIN > Saqlash. Redmi o'zi topiladi, qurilma tanlash shart emas.
+3. Birinchi marta: Redmi, PultKoprik > **Ko'rinadigan qilish (5 daqiqa)** (Nokia C2-01 bog'langan telefonlarni Java ga bermaydi).
+   Nokia: NokiaPult > Sozlamalar > **Avto**, PIN > Saqlash. Redmi topiladi va manzili eslab qolinadi, keyin ko'rinishi shart emas.
+   Topilmasa: Bluetooth qurilma > **+ Manzilni yozish** (Redmi: Sozlamalar > Telefon haqida > Bluetooth manzili, 12 belgi).
 4. Nokia: bosh menyu > **Internet**. `0` - qidirish yoki sayt nomi (`kun.uz`).
 
 | Tugma | Ish |

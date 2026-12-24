@@ -251,6 +251,7 @@ public class MidletFlowTest {
     static int sent(BtBridgeSim sim, String cmd) { return hits(cmd) + btCount(sim, "c=" + cmd + "&"); }
 
     static void avto(String port, String pin) throws Exception {
+        korinmaydi(port);
         System.out.println("-- Avto rejim: Nokia da internet yo'q, faqat Bluetooth");
         BtBridgeSim sim = new BtBridgeSim("http://127.0.0.1:" + port);
         Connector.btPort = sim.port();
@@ -407,6 +408,62 @@ public class MidletFlowTest {
         setField("commands", all);
         Connector.netDown = false;
         D.current = menu;
+    }
+
+    /** Haqiqiy C2-01 dagi holat (2026-12-24): bog'langan telefonlar Java ga berilmaydi, Redmi esa yashirin. */
+    static void korinmaydi(String port) throws Exception {
+        System.out.println("-- Nokia bog'langan Redmi ni ko'rsatmaydi");
+        BtBridgeSim sim = new BtBridgeSim("http://127.0.0.1:" + port);
+        Connector.btPort = sim.port();
+        Connector.netDown = true;
+        DiscoveryAgent.blind = true;
+        DiscoveryAgent.hidden = true;
+        setField("btAddr", "");
+        setField("btName", "");
+        D.current = menu;
+        Form s = openSettings();
+        mode(s).setSelectedIndex(AVTO, true);
+        D.lastAlert = null;
+        s.fire("Saqlash");
+        waitFor("yashirin Redmi -> nima qilish aytiladi", () -> D.lastAlert != null
+                && D.lastAlert.text.indexOf("Ko'rinadigan qilish") > 0 && D.lastAlert.text.indexOf("Manzilni yozish") > 0);
+        D.current = menu;
+        openSettings().fire("Bluetooth qurilma");
+        waitFor("bo'sh ro'yxatda ikkita yo'l", () -> "Bluetooth qurilmalar".equals(title(D.current)) && ((List) D.current).size() == 2);
+        final List bl = (List) D.current;
+        D.lastAlert = null;
+        bl.select(indexOf(bl, "+ Qidirish"));
+        waitFor("topilmadi -> ko'rsatma", () -> D.lastAlert != null && D.lastAlert.text.startsWith("Redmi ko'rinmadi") && bl.size() == 2);
+        DiscoveryAgent.inquiryCode = 7;
+        D.lastAlert = null;
+        bl.select(indexOf(bl, "+ Qidirish"));
+        waitFor("Nokia qidira olmasa sababi aytiladi", () -> D.lastAlert != null && D.lastAlert.text.indexOf("o'chirib yoqing") > 0);
+        DiscoveryAgent.inquiryCode = 0;
+
+        D.current = bl;
+        bl.select(indexOf(bl, "+ Manzilni yozish"));
+        waitFor("manzil oynasi", () -> D.current instanceof TextBox && "Redmi Bluetooth manzili".equals(title(D.current)));
+        TextBox tb = (TextBox) D.current;
+        tb.setString("00:11:22:33:44");
+        D.lastAlert = null;
+        tb.fire("Saqlash");
+        waitFor("noto'g'ri manzil", () -> D.lastAlert != null && D.lastAlert.text.indexOf("12 ta belgi") > 0);
+        D.current = tb;
+        tb.setString("00:11:22:33:44:55");
+        tb.fire("Saqlash");
+        waitFor("manzil bilan qidiruvsiz ulandi", () -> D.current == menu && menu.getTitle().equals("NokiaPult [BT]")
+                && "001122334455".equals(get(app, "btAddr")) && btCount(sim, "/api/list") == 1);
+
+        setField("btAddr", "");
+        DiscoveryAgent.hidden = false;
+        D.current = menu;
+        s = openSettings();
+        s.fire("Saqlash");
+        waitFor("Redmi ko'rinadigan bo'lsa Saqlash ning o'zi topadi", () -> D.current == menu && "Redmi Note".equals(get(app, "btName"))
+                && "001122334455".equals(get(app, "btAddr")) && btCount(sim, "/api/list") == 2);
+        DiscoveryAgent.blind = false;
+        sim.stop();
+        ((uz.pult.BtApi) get(app, "bt")).close();
     }
 
     static void check1(String what, boolean ok) { if (!ok) throw new AssertionError(what); }
@@ -731,13 +788,14 @@ public class MidletFlowTest {
         final Form sf = s;
         s.fire("Bluetooth qurilma");
         waitFor("juftlangan qurilmalar", () -> D.current instanceof List
-                && "Bluetooth qurilmalar".equals(title(D.current)) && ((List) D.current).size() == 1);
+                && "Bluetooth qurilmalar".equals(title(D.current)) && ((List) D.current).size() == 3);
         final List bl = (List) D.current;
         bl.fire("Qidirish");
-        waitFor("qidiruvdan keyin 2 ta", () -> D.current == bl && bl.size() == 2);
+        waitFor("qidiruvdan keyin 2 ta", () -> D.current == bl && bl.size() == 4);
         bl.select(indexOf(bl, "Redmi Note"));
-        waitFor("tanlandi, rejim Avto", () -> D.current == sf && mode(sf).getSelectedIndex() == AVTO
-                && "Redmi Note".equals(bt(sf).getText()));
+        waitFor("tanlandi, o'zi saqlab ulandi, rejim Avto", () -> D.current == menu && mode(sf).getSelectedIndex() == AVTO
+                && "Redmi Note".equals(bt(sf).getText()) && menu.getTitle().equals("NokiaPult [BT]"));
+        openSettings();
         mode(sf).setSelectedIndex(BT, true);
         D.lastAlert = null;
         sf.fire("Tekshirish");
