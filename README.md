@@ -112,7 +112,7 @@ Nokia C2-01 (S40) internetni boshqa telefondan Bluetooth orqali ololmaydi: menyu
 "Bluetooth-modem" ham yordam bermaydi. Shuning uchun internetni **ilovaning o'zi** olib beradi: Nokia so'raydi, Redmi sahifani
 o'z interneti bilan ochib, matn va havolalarni Bluetooth orqali yuboradi. Nokia da SIM internet kerak emas.
 
-1. Redmi: Bluetooth ni yoqing, Nokia bilan bir marta bog'lang (juftlang), PultKoprik > **Yoqish**.
+1. Redmi: Bluetooth ni yoqing, Nokia bilan bir marta bog'lang (juftlang), PultKoprik da **Ko'prik xizmati** ni yoqing.
 2. Redmi, Termux: server yangi bo'lsin (`yangilash.sh`, 5-bo'lim).
 3. Nokia: NokiaPult > Sozlamalar > **Avto**, PIN > Saqlash. Redmi o'zi topiladi, qurilma tanlash shart emas.
 4. Nokia: bosh menyu > **Internet**. `0` - qidirish yoki sayt nomi (`kun.uz`).
