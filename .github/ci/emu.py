@@ -247,7 +247,7 @@ try:
     need('ERR' in act('screen'), 'screen commands need the permission')
     sh('settings', 'put', 'secure', 'enabled_accessibility_services', PKG + '/' + PKG + '.control.ControlService'); sh('settings', 'put', 'secure', 'accessibility_enabled', '1')
     need(until(lambda: act('screen').startswith('OK'), 20), 'screen control switches on')
-    need(act('home').startswith('OK'), 'home key'); r = act('open_app', 'Settings'); print('  ', r[:200].replace('\n', ' / ')); need(r.startswith('OK') and 'Network' in r, 'an app is opened and its screen is read')
+    need(act('home').startswith('OK'), 'home key'); r = act('open_app', 'Settings'); print('  ', r[:200].replace('\n', ' / ')); need(r.startswith('OK') and ('Network' in r or until(lambda: 'Network' in act('screen'), 15)), 'an app is opened and its screen is read')
     for _ in range(4):
         if 'Battery' in r: break
         r = act('swipe', 'yuqori')

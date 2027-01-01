@@ -26,9 +26,14 @@ private class SlowScreen(private val slow: Long) : ScreenControl {
     private var pages = listOf("launcher" to "Bosh ekran")
     private var at = 0L
 
-    private fun now(): Pair<String, String> = if (System.nanoTime() < at) pages.first() else pages.last()
+    /** Avval eski ekran, keyin yarim soniya faqat sarlavha, oxirida hammasi. */
+    private fun now(): Pair<String, String> = when {
+        System.nanoTime() < at -> pages.first()
+        pages.size > 1 && System.nanoTime() < at + 700_000_000 -> pages.last().first to "Qidirish"
+        else -> pages.last()
+    }
     fun next(pkg: String, text: String) {
-        pages = listOf(pages.last(), pkg to text)
+        pages = listOf(now(), pkg to text)
         at = System.nanoTime() + slow * 1_000_000
     }
 
@@ -72,7 +77,7 @@ class ControlTest {
             addIntentFilterForActivity(name, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
         }
         val a = actions.run(PhoneAction.OPEN_APP, "settings")
-        assertTrue(a, a.startsWith("OK") && "Sozlamalar" in a && "Bosh ekran" !in a)
+        assertTrue(a, a.startsWith("OK") && "Sozlamalar" in a && "Bosh ekran" !in a && "Qidirish" !in a)
         // and a quick screen is not waited for longer than needed
         val t = System.nanoTime()
         val b = actions.run(PhoneAction.BACK, "")

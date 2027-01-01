@@ -126,8 +126,11 @@ class Nokia:
         return self.ask('/api/run?c=%s&a=%s&n=%s&s=%s' % (cmd, q(arg), n, sign(pin, n, cmd, arg)), t)
 
     def close(self):
-        """The program on the Nokia is closed: the channel goes, the radio stays."""
+        """The program on the Nokia is closed: first the channel goes, then the link."""
         async def work():
             if self.dlc is not None:
                 await self.dlc.disconnect()
+            if self.link is not None:
+                await self.link.disconnect()
+            await asyncio.sleep(1)
         self.call(work())
