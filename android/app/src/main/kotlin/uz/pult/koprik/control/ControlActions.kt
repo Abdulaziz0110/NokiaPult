@@ -115,7 +115,7 @@ class ControlActions(context: Context, private val settings: SettingsStore) {
 
     /** Amaldan keyin ekran o'zgarishini kutib, yangi ro'yxatni qo'shib qaytaradi. */
     private fun thenScreen(c: ScreenControl, done: String): String {
-        pause(900)
+        settle(c, 600, 2_500)
         return LocalApi.ok(done + "\n" + screenText(c))
     }
 
@@ -212,7 +212,7 @@ class ControlActions(context: Context, private val settings: SettingsStore) {
             ?: list.firstOrNull { it.label.lowercase().contains(q) }
             ?: return LocalApi.err(ctx.getString(R.string.ctl_err_app_not_found, name))
         if (!launchPackage(c, app.pkg)) return LocalApi.err(ctx.getString(R.string.ctl_err_launch, app.label))
-        pause(1500)
+        settle(c, 800, 7_000, app.pkg)
         return LocalApi.ok(ctx.getString(R.string.ctl_opened, app.label) + "\n" + screenText(c))
     }
 
@@ -469,6 +469,19 @@ class ControlActions(context: Context, private val settings: SettingsStore) {
             return LocalApi.err(ctx.getString(R.string.notif_err_gone, n))
         }
         return LocalApi.ok(ctx.getString(R.string.notif_replied, item.app, item.title))
+    }
+
+    /** Ekran tinchiguncha kutadi: sekin telefonda uzoqroq, tez telefonda ortiqcha kutmaydi. [pkg] - ochilishi kerak bo'lgan ilova. */
+    private fun settle(c: ScreenControl, least: Long, most: Long, pkg: String? = null) {
+        val end = System.nanoTime() + most * 1_000_000
+        pause(least)
+        var last = c.snapshot()
+        while (System.nanoTime() < end && !Thread.currentThread().isInterrupted) {
+            pause(250)
+            val now = c.snapshot()
+            if (now.isNotEmpty() && now == last && (pkg == null || c.currentPackage() == pkg)) return
+            last = now
+        }
     }
 
     private fun pause(ms: Long) {
