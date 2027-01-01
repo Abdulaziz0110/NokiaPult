@@ -53,6 +53,21 @@ class UpdateTest {
         return u.state.value
     }
 
+    /** Nechta o'rnatish oxiriga yetgani. Sinov undan oldin tugasa, o'rnatish yopilgan telefonda davom etib, keyingi sinovni buzadi. */
+    private fun sessions(): () -> Int {
+        var finished = 0
+        app.packageManager.packageInstaller.registerSessionCallback(object : PackageInstaller.SessionCallback() {
+            override fun onCreated(sessionId: Int) = Unit
+            override fun onBadgingChanged(sessionId: Int) = Unit
+            override fun onActiveChanged(sessionId: Int, active: Boolean) = Unit
+            override fun onProgressChanged(sessionId: Int, progress: Float) = Unit
+            override fun onFinished(sessionId: Int, success: Boolean) {
+                finished++
+            }
+        }, Handler(Looper.getMainLooper()))
+        return { finished }
+    }
+
     private fun describe(code: Int, hash: String = sha) {
         version = """{"versionCode":$code,"versionName":"3.0.109","sha256":"$hash","size":${apk.size},"notes":["Bir","Ikki"]}"""
     }
@@ -78,21 +93,12 @@ class UpdateTest {
         u.check(true)
         assertEquals(listOf("Bir", "Ikki"), (wait(u) { it is UpdateState.Available } as UpdateState.Available).release.notes)
         shadowOf(app.packageManager).setCanRequestPackageInstalls(true)
-        var created = 0
-        app.packageManager.packageInstaller.registerSessionCallback(object : PackageInstaller.SessionCallback() {
-            override fun onCreated(sessionId: Int) {
-                created++
-            }
-            override fun onBadgingChanged(sessionId: Int) = Unit
-            override fun onActiveChanged(sessionId: Int, active: Boolean) = Unit
-            override fun onProgressChanged(sessionId: Int, progress: Float) = Unit
-            override fun onFinished(sessionId: Int, success: Boolean) = Unit
-        }, Handler(Looper.getMainLooper()))
+        val done = sessions()
         u.update()
         val percents = sortedSetOf<Float>()
         wait(u) {
             if (it is UpdateState.Downloading) percents.add(it.progress)
-            created > 0
+            done() > 0
         }
         assertTrue("foiz bosqichma-bosqich oshadi: $percents", percents.size > 4)
         assertEquals("o'rnatishdan oldin zaxira olinadi", 1, saved)
@@ -140,19 +146,21 @@ class UpdateTest {
     fun connectedNokiaIsNotInterrupted() {
         describe(109)
         val u = updater(105)
+        val done = sessions()
         busy = true
         u.opened()
         u.check(true)
         wait(u) { it is UpdateState.Available }
         u.update()
-        wait(u) { it is UpdateState.Ready || it is UpdateState.Installing || it is UpdateState.Failed }
+        wait(u) { it is UpdateState.Ready || done() > 0 || it is UpdateState.Failed }
         u.answered(PackageInstaller.STATUS_FAILURE_ABORTED, null)
         shadowOf(app.packageManager).setCanRequestPackageInstalls(true)
         u.closed()
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(u.state.value is UpdateState.Ready)
         busy = false
+        val before = done()
         u.closed()
-        wait(u) { it is UpdateState.Installing }
+        wait(u) { done() > before }
     }
 }

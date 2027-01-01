@@ -36,9 +36,9 @@ class Nokia:
             source, sink = self.hci.source, self.hci.sink
         config = DeviceConfiguration(name='Nokia C2-01', address=Address('5C:57:C8:00:C2:01'), class_of_device=0x5A0204, classic_enabled=True, le_enabled=False)
         self.device = Device.from_config_with_hci(config, source, sink)
-        # two old phones: no secure connections, "just works" pairing
+        # an old phone: no secure connections; a Java program asks for a link without a password, so nothing is remembered ("just works", no bonding)
         self.device.classic_sc_enabled = False
-        self.device.pairing_config_factory = lambda c: PairingConfig(sc=False, mitm=False, bonding=True, delegate=PairingDelegate(PairingDelegate.IoCapability.NO_OUTPUT_NO_INPUT))
+        self.device.pairing_config_factory = lambda c: PairingConfig(sc=False, mitm=False, bonding=False, delegate=PairingDelegate(PairingDelegate.IoCapability.NO_OUTPUT_NO_INPUT))
         await self.device.power_on()
 
     def find(self, seconds=12):
@@ -65,6 +65,10 @@ class Nokia:
             channel = await find_rfcomm_channel_with_uuid(self.link, UUID(SERVICE))
             if not channel:
                 raise LookupError('the phone does not offer the NokiaPult service')
+            if not self.link.is_encrypted:
+                # since Bluetooth 2.1 everything but the search for services needs an encrypted link, and the caller has to begin with it
+                await self.link.authenticate()
+                await self.link.encrypt()
             if self.client is None:
                 self.client = Client(self.link)
                 self.mux = await self.client.start()
