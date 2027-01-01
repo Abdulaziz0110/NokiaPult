@@ -367,7 +367,7 @@ class ControlActions(context: Context, private val settings: SettingsStore) {
     }
 
     private fun camera(value: String): String {
-        if (!BuildConfig.CONTROL_ENABLED) return LocalApi.err(ctx.getString(R.string.probe_err_full_only))
+        if (!BuildConfig.FULL) return LocalApi.err(ctx.getString(R.string.probe_err_full_only))
         val r = CameraRequest.parse(value) ?: return LocalApi.err(ctx.getString(R.string.cam_err_arg))
         if (!granted(Manifest.permission.CAMERA)) return LocalApi.err(ctx.getString(R.string.probe_err_permission))
         val extras = Bundle().apply {
@@ -380,7 +380,7 @@ class ControlActions(context: Context, private val settings: SettingsStore) {
     }
 
     private fun location(): String {
-        if (!BuildConfig.CONTROL_ENABLED) return LocalApi.err(ctx.getString(R.string.probe_err_full_only))
+        if (!BuildConfig.FULL) return LocalApi.err(ctx.getString(R.string.probe_err_full_only))
         if (!granted(Manifest.permission.ACCESS_COARSE_LOCATION)) {
             return LocalApi.err(ctx.getString(R.string.probe_err_permission))
         }
@@ -390,7 +390,7 @@ class ControlActions(context: Context, private val settings: SettingsStore) {
     // ---------------- bildirishnomalar ----------------
 
     private fun notifUnavailable(): String? {
-        if (!BuildConfig.CONTROL_ENABLED) return LocalApi.err(ctx.getString(R.string.notif_err_full_only))
+        if (!BuildConfig.FULL) return LocalApi.err(ctx.getString(R.string.notif_err_full_only))
         if (!NotifStore.connected.value) return LocalApi.err(ctx.getString(R.string.notif_err_disabled))
         return null
     }

@@ -41,14 +41,12 @@ import uz.pult.engine.PhoneAction
 import uz.pult.koprik.R
 import uz.pult.koprik.control.ControlActions
 import uz.pult.koprik.notif.NotifStore
+import uz.pult.server.Phone
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/**
- * Telefon amallari (Termux:API siz). Natija: LocalApi.ok(...) yoki LocalApi.err(...).
- * Fon oqimidan chaqiriladi.
- */
-class PhoneActions(context: Context, private val control: ControlActions) {
+/** Telefon amallari. Natija: LocalApi.ok(...) yoki LocalApi.err(...). Fon oqimidan chaqiriladi. */
+class PhoneActions(context: Context, private val control: ControlActions) : Phone {
 
     private val ctx = context.applicationContext
     private val audio = ctx.getSystemService(AudioManager::class.java)
@@ -60,7 +58,13 @@ class PhoneActions(context: Context, private val control: ControlActions) {
     @Volatile
     private var ttsReady = false
 
-    fun run(action: PhoneAction, value: String): String = try {
+    override fun act(action: String, value: String): String {
+        val a = PhoneAction.byId(action) ?: return LocalApi.err(ctx.getString(R.string.api_err_action))
+        if (a.needsValue && value.isBlank()) return LocalApi.err(ctx.getString(R.string.api_err_value))
+        return run(a, value)
+    }
+
+    private fun run(action: PhoneAction, value: String): String = try {
         when (action) {
             PhoneAction.INFO -> info()
             PhoneAction.BATTERY -> battery()
@@ -309,7 +313,8 @@ class PhoneActions(context: Context, private val control: ControlActions) {
         return if (ttsReady) created else null
     }
 
-    fun shutdown() {
+    /** Ko'prik to'xtadi: jiringlash va ovozli o'qish bo'shatiladi (kerak bo'lsa qaytadan ochiladi). */
+    fun rest() {
         ringStop()
         tts?.shutdown()
         tts = null

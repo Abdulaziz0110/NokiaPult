@@ -7,6 +7,6 @@
     <string name="loc_err_off">Redmi da joylashuv (GPS) o\'chirilgan</string>
     <string name="loc_err_none">joylashuv aniqlanmadi (GPS signali yo\'q)</string>
     <string name="probe_err_closed">oyna yopildi</string>
-    <string name="probe_label_camera">Nokia uchun rasm olinmoqda...</string>
-    <string name="probe_label_location">Nokia uchun joylashuv aniqlanmoqda...</string>
+    <string name="probe_label_camera">Nokia uchun rasm olinmoqda…</string>
+    <string name="probe_label_location">Nokia uchun joylashuv aniqlanmoqda…</string>
 </resources>

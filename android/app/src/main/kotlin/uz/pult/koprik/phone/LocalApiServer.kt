@@ -1,8 +1,6 @@
 package uz.pult.koprik.phone
 
-import uz.pult.engine.LocalApi
-import uz.pult.engine.LocalParse
-import uz.pult.engine.PhoneAction
+import android.content.Context
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -10,54 +8,42 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.ExecutorService
+import java.util.concurrent.RejectedExecutionException
+import uz.pult.engine.LocalApi
+import uz.pult.engine.LocalParse
+import uz.pult.engine.PhoneAction
+import uz.pult.koprik.AppContainer
+import uz.pult.koprik.R
 
 /**
- * Faqat 127.0.0.1 da tinglaydigan kichik HTTP server: pult.py (Termux) shu orqali telefon amallarini so'raydi.
- * Har bir so'rov PIN bilan tekshiriladi (boshqa ilovalar PIN ni bilmaydi).
+ * Termux dagi pult.py uchun eshik (faqat 127.0.0.1): Nokia uzoqdan, internet orqali ulanganda telefon amallari shu yerdan o'tadi.
+ * Har bir so'rov PIN bilan tekshiriladi.
  */
-class LocalApiServer(
-    private val actions: PhoneActions,
-    private val pin: () -> String,
-    private val workers: ExecutorService,
-    private val texts: Texts,
-    private val log: (String) -> Unit,
-) {
-    /** Javob/jurnal matnlari (strings.xml dan, xizmat beradi). */
-    data class Texts(
-        val badRequest: String,
-        val badPin: String,
-        val badAction: String,
-        val needsValue: String,
-        val started: (Int) -> String,
-        val error: (String) -> String,
-        val run: (String) -> String,
-    )
+class LocalApiServer(private val context: Context, private val container: AppContainer, private val workers: ExecutorService, private val port: Int = LocalApi.PORT) {
 
     @Volatile
     private var socket: ServerSocket? = null
 
-    fun start(): Boolean {
-        if (socket != null) return true
+    fun start() {
         val ss = try {
-            ServerSocket(LocalApi.PORT, 8, InetAddress.getByName("127.0.0.1"))
+            ServerSocket(port, 8, InetAddress.getByName("127.0.0.1"))
         } catch (e: IOException) {
-            log(texts.error(e.message ?: e.javaClass.simpleName))
-            return false
+            return   // port band: Bluetooth orqali ishlash bunga bog'liq emas
         }
         socket = ss
-        log(texts.started(LocalApi.PORT))
         Thread({ loop(ss) }, "local-api").start()
-        return true
     }
 
     private fun loop(ss: ServerSocket) {
         while (!ss.isClosed) {
-            val s = try {
-                ss.accept()
+            try {
+                val s = ss.accept()
+                workers.execute { handle(s) }
             } catch (e: IOException) {
-                break
+                return
+            } catch (e: RejectedExecutionException) {
+                return
             }
-            workers.execute { handle(s) }
         }
     }
 
@@ -67,7 +53,6 @@ class LocalApiServer(
                 sock.soTimeout = 10_000
                 val input = sock.getInputStream()
                 val line = readLine(input) ?: return
-                // sarlavhalarni o'tkazib yuboramiz (bo'sh qatorgacha)
                 var headers = 0
                 while (headers < 50) {
                     val h = readLine(input) ?: break
@@ -81,21 +66,21 @@ class LocalApiServer(
                 }
             }
         } catch (e: IOException) {
-            // mijoz uzildi
+            // so'rovchi uzildi
         }
     }
 
-    private fun respond(line: String): Pair<Int, String> {
-        return when (val p = LocalApi.parse(line)) {
-            LocalParse.NotFound -> 404 to LocalApi.err(texts.badRequest)
-            LocalParse.BadRequest -> 400 to LocalApi.err(texts.badRequest)
-            is LocalParse.Ok -> {
-                val r = p.request
-                if (!LocalApi.pinMatches(r.pin, pin())) return 200 to LocalApi.err(texts.badPin)
-                val action = PhoneAction.byId(r.action) ?: return 200 to LocalApi.err(texts.badAction)
-                if (action.needsValue && r.value.isBlank()) return 200 to LocalApi.err(texts.needsValue)
-                log(texts.run(action.id))
-                200 to actions.run(action, r.value)
+    private fun respond(line: String): Pair<Int, String> = when (val p = LocalApi.parse(line)) {
+        LocalParse.NotFound -> 404 to LocalApi.err(context.getString(R.string.err_bad_request))
+        LocalParse.BadRequest -> 400 to LocalApi.err(context.getString(R.string.err_bad_request))
+        is LocalParse.Ok -> {
+            val r = p.request
+            val action = PhoneAction.byId(r.action)
+            200 to when {
+                !LocalApi.pinMatches(r.pin, container.settings.load().pin) -> LocalApi.err(context.getString(R.string.api_err_pin))
+                action == null -> LocalApi.err(context.getString(R.string.api_err_action))
+                action.needsValue && r.value.isBlank() -> LocalApi.err(context.getString(R.string.api_err_value))
+                else -> container.phone.act(action.id, r.value)
             }
         }
     }
@@ -120,7 +105,7 @@ class LocalApiServer(
         socket = null
     }
 
-    companion object {
-        private const val MAX_LINE = 4096
+    private companion object {
+        const val MAX_LINE = 4096
     }
 }

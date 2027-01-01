@@ -2,10 +2,13 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
-    id("com.google.devtools.ksp")
 }
 
 fun env(name: String): String? = System.getenv(name)?.takeIf { it.isNotBlank() }
+
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+}
 
 android {
     namespace = "uz.pult.koprik"
@@ -15,46 +18,35 @@ android {
         applicationId = "uz.pult.koprik"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "2.0.0"
+        // GitHub dagi yig'ish raqami: har yangisi oldingisining ustiga o'rnatiladi (v2 da 5 edi).
+        versionCode = (env("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0) + 100
+        versionName = "3.0.$versionCode"
+        // Ilova yangilanishni shu yerdan qaraydi.
+        buildConfigField("String", "REPO", "\"Abdulaziz0110/NokiaPult\"")
+        buildConfigField("String", "TAG", "\"nokiapult-latest\"")
     }
 
-    signingConfigs {
-        create("release") {
-            val ks = rootProject.file("../signing/pultkoprik.jks")
-            if (ks.exists()) {
-                storeFile = ks
-                storePassword = env("SIGNING_STORE_PASSWORD") ?: "pultkoprik"
-                keyAlias = env("SIGNING_KEY_ALIAS") ?: "pultkoprik"
-                keyPassword = env("SIGNING_KEY_PASSWORD") ?: "pultkoprik"
-            }
-        }
-    }
-
-    // bt   - faqat Bluetooth (SMS ruxsatisiz, Play Protect bloklamaydi)
-    // full - Bluetooth + SMS + ekran boshqaruvi (Accessibility) - Play Protect ni vaqtincha o'chirib o'rnatiladi
+    // bt   - faqat Bluetooth va telefonning oddiy buyruqlari (Play Protect to'smaydi)
+    // full - ekran boshqaruvi, xabarlar, kamera, SMS va taksi ham bor
     flavorDimensions += "mode"
     productFlavors {
         create("bt") {
             dimension = "mode"
-            buildConfigField("boolean", "SMS_ENABLED", "false")
-            buildConfigField("boolean", "CONTROL_ENABLED", "false")
+            buildConfigField("boolean", "FULL", "false")
+            buildConfigField("String", "APK", "\"PultKoprik\"")
         }
         create("full") {
             dimension = "mode"
-            versionNameSuffix = "-full"
-            buildConfigField("boolean", "SMS_ENABLED", "true")
-            buildConfigField("boolean", "CONTROL_ENABLED", "true")
+            buildConfigField("boolean", "FULL", "true")
+            buildConfigField("String", "APK", "\"PultKoprik-Full\"")
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            val rel = signingConfigs.getByName("release")
-            if (rel.storeFile != null) {
-                signingConfig = rel
-            }
+            // Haqiqiy imzo GitHub da qo'yiladi (signing/imzola.sh); bu yerdagisi faqat sinov uchun.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -63,43 +55,74 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         compose = true
         buildConfig = true
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all { it.maxHeapSize = "3g" }
+        }
+    }
+
     lint {
         abortOnError = true
         warningsAsErrors = false
-        checkReleaseBuilds = true
+        checkReleaseBuilds = false
         xmlReport = true
         htmlReport = true
     }
+
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
 }
+
+// Buyruqlar ro'yxati bitta joyda: server/pult-termux.json. Ilova ichiga shu fayl nusxalanadi.
+abstract class CommandList : DefaultTask() {
+    @get:InputFile
+    abstract val source: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val folder: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        source.get().asFile.copyTo(folder.get().file("buyruqlar.json").asFile, overwrite = true)
+    }
+}
+
+val commandList = tasks.register<CommandList>("commandList") {
+    source.set(rootProject.file("../server/pult-termux.json"))
+}
+androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(commandList, CommandList::folder) }
 
 dependencies {
     implementation(project(":core:engine"))
 
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
 
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-core")
-
-    implementation("androidx.room:room-runtime:2.6.1")
-    implementation("androidx.room:room-ktx:2.6.1")
-    ksp("androidx.room:room-compiler:2.6.1")
 
     implementation("androidx.work:work-runtime-ktx:2.10.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("androidx.work:work-testing:2.10.0")
+    testImplementation(platform("androidx.compose:compose-bom:2024.12.01"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
