@@ -75,12 +75,6 @@ class BtProtocolTest {
         assertContentEquals("4\no’".toByteArray(Charsets.UTF_8), BtProtocol.frame("o’"))
         assertContentEquals("0\n".toByteArray(), BtProtocol.frame(""))
     }
-
-    @Test fun commandOf() {
-        assertEquals("salom", BtProtocol.commandOf("/api/run?c=salom&a=&n=1&s=2"))
-        assertNull(BtProtocol.commandOf("/api/nonce"))
-        assertNull(BtProtocol.commandOf("/api/run?a=1"))
-    }
 }
 
 class SmsProtocolTest {

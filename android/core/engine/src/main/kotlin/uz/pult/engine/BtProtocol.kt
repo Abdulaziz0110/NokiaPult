@@ -26,13 +26,4 @@ object BtProtocol {
         val head = "${b.size}\n".toByteArray(Charsets.US_ASCII)
         return head + b
     }
-
-    /** Jurnal uchun: run so'rovidan buyruq nomi ("c=" parametri), boshqa so'rovlar uchun null. */
-    fun commandOf(path: String): String? {
-        if (!path.startsWith("/api/run?")) return null
-        return path.substringAfter('?').split('&')
-            .firstOrNull { it.startsWith("c=") }
-            ?.substring(2)
-            ?.takeIf { PultProtocol.isIdValid(it) }
-    }
 }

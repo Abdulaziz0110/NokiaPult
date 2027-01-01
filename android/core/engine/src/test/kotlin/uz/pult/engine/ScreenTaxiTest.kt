@@ -99,3 +99,18 @@ class TaxiTest {
             Taxi.summary(listOf(i("Куда?", true), i("15 000 сум", false), i("Заказать", true), i("5 мин", false))))
     }
 }
+
+class TaxiCoordinatesTest {
+    @Test
+    fun coordinatesFromCopiedTextAndLinks() {
+        for ((text, want) in listOf(
+            "40.3864, 71.7864" to "40.3864,71.7864",
+            "40.38641234567 71.78649876543" to "40.386412,71.786498",
+            "https://yandex.uz/maps/?ll=71.786400%2C40.386400&z=17" to "40.386400,71.786400",
+            "https://yandex.uz/maps/10328/fergana/?whatshere[point]=71.7801,40.3899&whatshere[zoom]=18" to "40.3899,71.7801",
+            "https://www.google.com/maps/@40.3864,71.7864,17z" to "40.3864,71.7864",
+            "https://maps.google.com/?q=40.3864%2C71.7864" to "40.3864,71.7864",
+            "uyim" to null, "95.5, 200.1" to null, "" to null,
+        )) assertEquals(want, Taxi.coordinates(text), text)
+    }
+}
