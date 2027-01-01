@@ -20,9 +20,8 @@ import uz.pult.engine.SmsProtocol
 import uz.pult.engine.SmsVerdict
 import uz.pult.koprik.PultApp
 import uz.pult.koprik.R
-import java.io.IOException
 
-/** SMS buyrug'ini tekshiradi, pult.py da bajaradi va natijani SMS bilan qaytaradi. */
+/** SMS buyrug'ini tekshiradi, bajaradi va natijani SMS bilan qaytaradi. */
 class SmsWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
@@ -63,13 +62,7 @@ class SmsWorker(context: Context, params: WorkerParameters) : CoroutineWorker(co
                         val reply = if (cmd.cmd == SmsProtocol.PING) {
                             applicationContext.getString(R.string.sms_reply_ping)
                         } else {
-                            val body = try {
-                                c.client.run(s.pin, cmd.cmd, cmd.arg)
-                            } catch (e: IOException) {
-                                "ERR " + applicationContext.getString(
-                                    R.string.err_server_unreachable, e.message ?: e.javaClass.simpleName
-                                )
-                            }
+                            val body = c.server.run(cmd.cmd, cmd.arg)
                             SmsProtocol.reply(
                                 cmd.cmd, body,
                                 applicationContext.getString(R.string.sms_ok_empty),

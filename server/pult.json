@@ -297,6 +297,18 @@
       "group": "Eslatma va yozuv",
       "arg": true
     },
+    "brauzer": {
+      "title": "Internet (brauzer)",
+      "tool": "web",
+      "group": "~",
+      "arg": true,
+      "variants": [
+        "kun.uz",
+        "gazeta.uz",
+        "daryo.uz",
+        "uz.wikipedia.org"
+      ]
+    },
     "kuzat": {
       "title": "Kuzatuv",
       "tool": "watch",

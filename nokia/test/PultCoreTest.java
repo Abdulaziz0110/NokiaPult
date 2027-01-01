@@ -179,6 +179,26 @@ public class PultCoreTest {
         eq("music sessiyasiz", "[-, 30, , , ]", java.util.Arrays.toString(PultCore.musicInfo("ST - 30")));
         eq("music xato", null, PultCore.musicInfo("kod=0\nxato"));
 
+        // Bluetooth manzili
+        eq("bt 1", "5C40714AB2F0", PultCore.btAddress(" 5c:40:71:4a:b2:f0 "));
+        eq("bt 2", "5C40714AB2F0", PultCore.btAddress("5C40714AB2FO")); // O harfi -> 0
+        eq("bt 3", "5C40714AB2F0", PultCore.btAddress("5c-40-71-4a-b2-f0"));
+        eq("bt qisqa", null, PultCore.btAddress("5C40714AB2F"));
+        eq("bt uzun", null, PultCore.btAddress("5C40714AB2F01"));
+        eq("bt harf", null, PultCore.btAddress("5C40714AB2G0"));
+        eq("bt soxta", null, PultCore.btAddress("02:00:00:00:00:00")); // Android yashirgan manzil
+        eq("bt bo'sh", null, PultCore.btAddress(""));
+        eq("bt null", null, PultCore.btAddress(null));
+
+        // brauzer
+        eq("web bosh", "[7, 2, 5, Kun.uz - xabar, http://kun.uz/a b]",
+                java.util.Arrays.toString(PultCore.webHead("W 7 2 5\tKun.uz - xabar\thttp://kun.uz/a b\nmatn\nW 1")));
+        eq("web matn", "matn\nW 1", PultCore.webBody("W 7 2 5\tSarlavha\t\nmatn\nW 1"));
+        eq("web manzilsiz", "[7, 1, 1, S, ]", java.util.Arrays.toString(PultCore.webHead("W 7 1 1\tS\t\n")));
+        eq("web boshqa javob", null, PultCore.webHead("Ob-havo: 5"));
+        eq("web buzuq", null, PultCore.webHead("W 7 0 1\tS\t\nx"));
+        eq("web bo'sh", null, PultCore.webHead(""));
+
         // oxirgi argumentlar
         java.util.Hashtable ht = new java.util.Hashtable();
         ht.put("taksi", "uy business");

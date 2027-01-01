@@ -1,190 +1,105 @@
-# NokiaPult — Nokia C2-01 dan kompyuter va telefonni boshqarish
+# NokiaPult va PultKoprik
 
-**Ulanish turlari (v1.1):** Internet (ngrok), **Bluetooth** (internetsiz, ~10 m), **SMS** (internetsiz, istalgan masofa).
-Bluetooth va SMS uchun Redmi'da **PultKoprik** ilovasi kerak — u buyruqni Termux'dagi (yoki uy Wi-Fi'dagi kompyuterdagi) `pult.py` ga uzatadi.
+Eski Nokia C2-01 (yoki boshqa tugmali telefon) bilan Android telefonni boshqarish: batareya, fonar, ovoz, ekran, xabarlar,
+kamera, taksi, ob-havo, yangiliklar, AI va Nokia'da ishlaydigan oddiy internet.
 
 ```
-Nokia C2-01 (NokiaPult.jar)  --HTTP-->  ngrok tunnel  -->  Kompyuter: pult.py  -->  pult.json dagi buyruq
-       ro'yxatdan tanlaysiz                (internet)          (yoki Termux: Android)     (qulf, o'chirish, .bat ...)
+Nokia (NokiaPult.jar)  --Bluetooth yoki SMS-->  Android (PultKoprik)  -->  buyruq bajariladi, javob Nokia'ga qaytadi
 ```
 
-Nokia brauzeri zamonaviy HTTPS (TLS 1.2/1.3) ni bilmaydi, shuning uchun saytlar ochilmay qoldi.
-NokiaPult brauzersiz, **oddiy HTTP** orqali ishlaydi. PIN tarmoqda ochiq ketmaydi: har bir so'rovga
-bir martalik kod (nonce) va SHA-1 imzo qo'yiladi. Kompyuter faqat siz `pult.json` ga yozgan buyruqlarni bajaradi.
+3.0 dan boshlab **Termux kerak emas**: hamma buyruqni PultKoprik o'zi bajaradi.
 
-## Papkalar
-
-| Papka | Nima |
+| Fayl | Nima |
 |---|---|
-| `server/` | Kompyuter (Windows/Linux) va Termux uchun server — faqat Python, qo'shimcha kutubxonasiz |
-| `nokia/` | Nokia ilovasi (J2ME, MIDP 2.0 / CLDC 1.1) manbasi, build va testlar |
-| `docs/STATUS.md` | Nima tekshirilgan, nima tekshirilmagan |
+| `PultKoprik-Full.apk` | To'liq versiya: ekran boshqaruvi, xabarlar, kamera, SMS va taksi ham bor. Android 9 va undan yangi |
+| `PultKoprik.apk` | Faqat Bluetooth va oddiy buyruqlar. Play Protect to'smaydi |
+| `NokiaPult.jar` | Nokia ilovasi. PultKoprik ichida ham bor: "Nokia ulash" sahifasidan yuboriladi |
+| `NokiaPult-server.zip` | Kompyuter yoki Termux uchun qo'shimcha server (shart emas) |
 
----
+Hammasi bitta sahifada: [Releases](https://github.com/Abdulaziz0110/NokiaPult/releases/tag/nokiapult-latest)
 
-## 1. Nokia ilovasini olish (GitHub Actions, telefondan)
+## 1. Ulash
 
-1. GitHub'da yangi repo oching (masalan `NokiaPult`).
-2. Repo ildiziga `NokiaPult-project.zip` ni yuklang.
-3. `nokia-build.yml` ni `.github/workflows/nokia-build.yml` qilib yuklang.
-4. Actions → **NokiaPult build** → yashil bo'lishini kuting → pastdagi **Artifacts** dan `NokiaPult-jar` ni yuklab oling.
-   Ichida `NokiaPult.jar` va `NokiaPult.jad` bor.
-5. `NokiaPult.jar` ni Nokia xotira kartasiga (yoki Bluetooth orqali) yuboring, Nokia'da faylni ochib **o'rnating**.
+1. Android telefonga `PultKoprik-Full.apk` ni o'rnating va oching.
+2. **Ko'prikni yoqish** ni bosing, Bluetooth ruxsatini bering.
+3. **Nokia ulash** sahifasidagi qadamlarni bajaring: Nokia'ga ilovani yuborish, telefonlarni bog'lash, **Ko'rinsin**.
+4. Nokia'da NokiaPult > Sozlamalar > **Avto**, PIN'ni yozing (u PultKoprik'ning shu sahifasida turadi), Saqlash.
+5. Ekranda **NOKIA ULANDI** chiqadi, Nokia'da buyruqlar ro'yxati ochiladi.
 
-**Muhim — ilova ruxsatlari (Nokia'da):** Ilovalar → NokiaPult → Variantlar → *Ilova ruxsatlari* (App access) →
-*Tarmoqqa kirish* = **"Faqat birinchi marta so'rash"** yoki **"Har doim ruxsat"**. Aks holda har buyruqda 2 marta so'raydi.
-Agar internet ishlamasa: Sozlamalar → Konfiguratsiya → Java uchun kirish nuqtasi (APN, odatda `internet`) to'g'riligini tekshiring.
+Nokia telefonni topmasa: shu sahifaning pastida Bluetooth manzilini qo'lda yozish yo'li bor.
 
-## 2. Kompyuterda server
+**Ruxsatlar** sahifasi har ruxsat nima uchun kerakligini aytadi. Xiaomi/Redmi: Avtozapusk va "Fonda oyna ochish" ham yoqilsin.
 
-1. Python 3 o'rnating (python.org, **Add python.exe to PATH** belgisini qo'ying).
-2. `server` papkasini kompyuterga ko'chiring.
-3. `pult.json` ni oching va `"pin": "ALMASHTIRING"` ni o'z PIN ingizga almashtiring (kamida 4 belgi,
-   masalan `"pin": "k7m29q"`). Almashtirilmasa server ishga tushmaydi.
-4. `start_windows.bat` ni ikki marta bosing. "NokiaPult 1.0 ishlayapti" yozuvi chiqadi.
+## 2. SMS orqali
 
-### O'z buyruqlaringizni qo'shish (`pult.json`)
+PultKoprik > **SMS** ni yoqing va Nokia raqamini qo'shing. Nokia: NokiaPult > Sozlamalar > SMS, Android telefonning raqami.
+Internet ham, Bluetooth ham kerak emas. Har SMS imzolangan va raqamlangan, shuning uchun uni qayta yuborib bo'lmaydi.
+
+## 3. Nokia'da nima bor
+
+- **Buyruqlar** guruhlari va o'z rejimlaringiz (PultKoprik > Rejimlar). Keraksiz buyruqni PultKoprik'dan yashirish mumkin.
+- **Internet**: sayt va qidiruv, faqat matn va havolalar. `0` qidirish, o'rta tugma havolani ochish, 2/8 varaqlash, 4/6 qismlar, `*` orqaga.
+- **Jonli pult** (Android 11+): ekran rasmi, joystik bilan bosish, 2/8/4/6 varaqlash, 3 kattalashtirish, 7 orqaga, 0 bosh ekran.
+- **Xabarlar**: Telegram, WhatsApp va SMS'ni o'qish va javob yozish. **Kuzatuv**: yangi xabar yoki eslatma kelsa Nokia tebranadi.
+- **AI**: savol, tarjima, xabarlar xulosasi, ekran yoki kamerada nima borligi. Bepul Gemini kaliti PultKoprik > AI ga yoziladi.
+- **Taksi**: PultKoprik > Taksi ga manzillarni qo'shing. Buyurtma faqat "Taksi tasdiqlash" dan keyin beriladi.
+- **Eslatma**: `10 choy`, `18:30 dorixona`, `har kuni 8:00 dori`. Vaqti kelganda telefon aytadi.
+
+## 4. Internet orqali uzoqdan
+
+Bluetooth yetmaydigan joydan (SMS'siz) boshqarish uchun qo'shimcha server va ngrok kerak. Buni kompyuter yoki Termux bajaradi.
+
+1. Kompyuter: Python 3, `server` papkasi, `pult.json` ga o'z PIN ingiz, `start_windows.bat`. Termux: `yangilash.sh`, keyin `start_termux.sh`.
+2. ngrok.com dagi bepul domenni `server/ngrok_domen.txt` ga yozing.
+3. Nokia: NokiaPult > Sozlamalar > Internet, server manzili = domen, PIN.
+
+Kompyuterdagi buyruqlarni Bluetooth orqali ham ishlatish uchun PultKoprik > **Kompyuter** ga uning manzilini yozing.
+O'z buyruqlaringiz `pult.json` da:
 
 ```json
-"commands": {
-  "qulf":   {"title": "Ekranni qulflash", "run": ["rundll32.exe", "user32.dll,LockWorkStation"]},
-  "xabar":  {"title": "Ekranga xabar", "arg": true, "wait": false,
-             "run": ["powershell", "-Command", "[System.Windows.MessageBox]::Show('{arg}')"]},
-  "skript": {"title": "Mening skriptim", "run": ["cmd", "/c", "mening.bat"], "cwd": "skriptlar"}
-}
+"qulf":   {"title": "Ekranni qulflash", "run": ["rundll32.exe", "user32.dll,LockWorkStation"]},
+"skript": {"title": "Mening skriptim", "run": ["cmd", "/c", "mening.bat"], "cwd": "skriptlar"}
 ```
 
-| Kalit | Ma'nosi |
+`arg: true` - Nokia'da matn so'raladi va `{arg}` o'rniga qo'yiladi; `wait: false` - natijani kutmaydi; `timeout` - soniya.
+
+## 5. Muammolar
+
+| Nima ko'rinadi | Nima qilinadi |
 |---|---|
-| `title` | Nokia ro'yxatida ko'rinadigan nom |
-| `run` | Bajariladigan dastur va argumentlari (ro'yxat) |
-| `arg` | `true` bo'lsa Nokia'da matn so'raladi va `{arg}` o'rniga qo'yiladi. Ruxsat etilgan belgilar: lotin harf, raqam, bo'sh joy, `. , : + ' - _` |
-| `wait` | `false` — natijani kutmaydi (oyna ochadigan dasturlar uchun) |
-| `timeout` | Soniya (standart 30) |
-| `cwd` | Ishchi papka (`pult.json` ga nisbatan) |
-| `shell` | `true` — `cmd`/`sh` orqali ishga tushirish (kerak bo'lmasa qo'ymang) |
+| PIN BOSHQA | Nokia'dagi PIN PultKoprik'dagidan farq qiladi: "Nokia ulash" > 5-qadamdagi PIN'ni yozing |
+| BLUETOOTH O'CHIQ | Yoqish'ni bosing, ko'prik o'zi davom etadi |
+| QAYTA URINYAPMAN | Bluetooth javob bermadi, ilova o'zi qayta urinadi. Uzoq tursa, Bluetooth'ni o'chirib yoqing |
+| Nokia har safar ruxsat so'raydi | Nokia: Ilovalar > NokiaPult > Variantlar > Ilova ruxsatlari > "Faqat birinchi marta so'rash" |
+| SMS'da "eski SMS" | PultKoprik > SMS > Hisobni boshidan boshlash |
 
-Tayyor buyruqlar: holat, ekranni qulflash, o'chirish/qayta yoqish (60 s), bekor qilish, uyqu, ovoz ±, ovozsiz,
-ko'p RAM yeyuvchi dasturlar, ekranga xabar, dasturni yopish, bloknot, `skriptlar/salom.bat`.
-`.bat` / `.ps1` skriptlaringizni `skriptlar` papkasiga qo'yib, xuddi `skript` kabi qo'shing.
+Boshqa muammo: PultKoprik > Sozlamalar > **Muammoni nusxalash**.
 
-## 3. Internetga chiqarish (ngrok)
+## 6. Xavfsizlik
 
-Nokia C2-01 da Wi-Fi yo'q, shuning uchun kompyuterga mobil internet orqali ulanish uchun tunnel kerak.
-
-1. ngrok.com da bepul ro'yxatdan o'ting, `ngrok.exe` ni yuklab `server` papkasiga qo'ying.
-2. Bir marta: `ngrok config add-authtoken <TOKEN>` (token — ngrok dashboard'da).
-3. Dashboard → **Domains** dagi bepul domeningizni (masalan `abc-def-123.ngrok-free.app`) nusxalang.
-4. `server/ngrok_domen.txt` faylini yarating va ichiga faqat domenni yozing (namuna: `ngrok_domen.txt.namuna`).
-5. `start_windows.bat` endi server bilan birga ngrok'ni ham **HTTP rejimida** ochadi:
-   `ngrok http 8080 --url http://<domen>`.
-
-## 4. Nokia'da ishlatish
-
-1. NokiaPult'ni oching → **Sozlamalar**: Server manzili = `abc-def-123.ngrok-free.app` (`http://` shart emas), PIN.
-2. **Tekshirish** → "Server topildi" → buyruqlar ro'yxati keladi.
-3. Buyruqni tanlang → natija ekranda (`kod=0` — muvaffaqiyatli). **Qayta** — shu buyruqni yana yuborish.
-4. Ro'yxatni yangilash: Variantlar → **Yangilash** (`pult.json` ni o'zgartirib serverni qayta yoqqaningizdan keyin).
-
-## 5. Android telefonni boshqarish (Termux)
-
-```sh
-pkg install python termux-api      # + Play/F-Droid dan "Termux:API" ilovasi
-# ngrok: ngrok.com dan Linux ARM64 versiyasini yuklab, PATH ga qo'ying
-cd server && sh start_termux.sh     # pult-termux.json ishlatiladi (PIN ni almashtiring!)
-```
-Tayyor buyruqlar: holat, batareya, fonar yoq/o'chir, tebranish, bildirishnoma, ovoz bilan o'qish, `salom.sh`.
-
-## 6. Muammolar
-
-| Nokia'da | Sabab / yechim |
-|---|---|
-| `Ulanib bo'lmadi` | Kompyuter, server oynasi yoki ngrok yopiq; Nokia'da internet (APN) yo'q |
-| `HTTP 301/302 ... HTTPS` | Tunnel HTTPS'ga yo'naltiryapti — ngrok'ni `--url http://...` bilan ishga tushiring. ngrok bepul tarifda HTTP'ga ruxsat bermasa — `docs/STATUS.md` dagi muqobil yo'lga qarang |
-| `HTML sahifa keldi` | Manzil noto'g'ri yoki ngrok ogohlantirish sahifasi |
-| `PIN noto'g'ri yoki kod eskirgan` | PIN ni tekshiring; telefon soati muhim emas |
-| `blok: ko'p noto'g'ri PIN` | 5 ta xato PIN → 10 daqiqa blok. Kuting yoki serverni qayta yoqing |
-| `Internetga ruxsat berilmadi` | 1-bo'limdagi ilova ruxsatlarini sozlang |
-
-## 6e. v2.0: jonli pult, kuzatuv, AI va foydali vositalar
-
-- **Jonli pult** (Full, Android 11+): Redmi ekrani rasm bo'lib ko'rinadi. Joystik - kursor, 5/o'rta tugma - bosish,
-  9 - uzoq bosish, 2/8/4/6 - varaqlash, 3 - zoom, 7 - orqaga, 0 - bosh ekran, 1 - ekranni yoqish, * - avto yangilash.
-- **Kuzatuv**: ilova ochiq tursa har 25 soniyada tekshiradi, Redmi ga yangi xabar kelsa yoki eslatma vaqti bo'lsa
-  Nokia tebranadi va matnni ko'rsatadi. Yopiq ilova xabar bera olmaydi (Nokia Java cheklovi).
-- **Aqlli buyruq**: oddiy gap ("ovozni 30 qil va fonarni yoq") -> AI buyruqlarga aylantiradi. Faqat sozlamada
-  `"agent": true` bo'lgan buyruqlar bajariladi; taksi buyurtmasini AI hech qachon tasdiqlay olmaydi.
-- **AI ko'z** (ekran/kamera), **AI javob taklifi** (Xabarlar > xabar > AI javob taklifi), **xabarlar xulosasi**, **tarjima**.
-  Bunda rasm yoki xabar matni AI xizmatiga (Google Gemini) yuboriladi.
-- **Kamera / Telefon qayerda** (Full): PultKoprik > Kamera va joylashuv > Ruxsat berish. Redmi da ko'rinadigan qisqa
-  oyna ochiladi. Xiaomi: Boshqa ruxsatlar > Fonda oyna ochish, Qulf ekranida ko'rsatish.
-- **Musiqa pulti**: qo'shiq nomi, 5 pauza, 4/6 qo'shiq, 2/8 ovoz.
-- **Internet**: ob-havo (Open-Meteo), kurs (Markaziy bank), yangiliklar (Gazeta.uz), Vikipediya, kalkulyator.
-- **Eslatma va yozuv**: `10 choy`, `2 soat dars`, `18:30 dorixona` - vaqti kelganda Redmi gapiradi, Nokia tebranadi.
-- **Rejimlar**: bitta tugma - bir nechta amal. `pult-termux.json` da o'zingizniki: `"steps": [["ovoz_foiz","0"],["qulflash",""]]`.
-- Matnli vositalar **SMS rejimida** ham ishlaydi (Nokia da internet bo'lmasa ham ob-havo, kurs, AI).
-
-## 6d. v1.3: avtostart, AI, xabarlar, ekran rasmi
-
-- **Avtostart:** `yangilash.sh` `~/.bashrc` ga yozadi — Termux ni ochishning o'zi serverni yoqadi.
-  PultKoprik telefon yonganda o'zi yonadi; Full versiya server o'chiq bo'lsa Termux ni o'zi ochadi
-  (Xiaomi: PultKoprik uchun **Avtozapusk** va **Batareya: cheklovsiz**).
-- **AI suhbat:** bepul Gemini kaliti (aistudio.google.com → Get API key) → Termux: `sh ~/pult/kalit.sh KALIT` →
-  `sh ~/pult/start_termux.sh`. Nokia: bosh menyu → **▶ AI suhbat** → Savol.
-- **Xabarlar (Full):** PultKoprik → **Bildirishnomalarga ruxsat**. Nokia: **▶ Xabarlar** → xabarni tanlang →
-  **Javob yozish** yoki **Redmi da ochish**.
-- **Ekran rasmi (Full, Android 11+):** Nokia: **▶ Ekran rasmi** — Redmi ekrani Nokia da rasm bo'lib ko'rinadi.
-- **Nokia:** kirish ekrani, bo'limlar va ikonkalar, tanlash ro'yxatlari (taksi manzillari, ovoz foizi, surish),
-  har buyruq oxirgi yozilgan matnni eslaydi, Internet/Bluetooth da kirill va ? ! belgilar ham yoziladi.
-
-## 6c. Redmi ekranini boshqarish va Yandex taksi (PultKoprik-Full)
-
-`PultKoprik-Full.apk` (Play Protect ni vaqtincha o'chirib o'rnatiladi) → PultKoprik → **Maxsus imkoniyatlarni ochish** → PultKoprik → yoqish.
-"Cheklangan sozlama" chiqsa: **Ilova haqida** → ⋮ → **Cheklangan sozlamalarga ruxsat berish**.
-
-- Nokia: Variantlar → **Ekran (Redmi)** — Redmi ekranidagi yozuvlar ro'yxati; tanlasangiz o'sha joy bosiladi.
-  Variantlar: Yangilash, Orqaga (telefon), Bosh ekran, Surish yuqoriga/pastga, Matn yozish (faqat lotin).
-- Buyruqlar ro'yxatida: Bosish (raqam), Bosish (x y), Surish, Ilova ochish, Ilovalar ro'yxati, Ekranni yoqish/qulflash, Skrinshot...
-- **Taksi:** PultKoprik → Taksi manzillari: `uy=40.3864,71.7864` (har qatorda bitta). Nokia: **Taksi chaqirish** → `uy`
-  (yoki `uy business`) → Yandex Go manzil bilan ochiladi va narx ko'rsatiladi → **Taksi tasdiqlash (BUYURTMA!)** — faqat shunda
-  "Заказать" bosiladi (5 daqiqa ichida). **Taksi holati** — Yandex Go ekranini o'qiydi.
-  Redmi ekrani yoniq va qulfsiz bo'lishi kerak (qulf ekranida bosish ishlamaydi).
-
-## 6b. Telefon buyruqlari (fonar, ovoz, musiqa...) — Termux:API kerak emas
-
-Fonar, batareya, ovoz, musiqa, telefonni topish (jiring), tebranish, bildirishnoma va ovoz bilan o'qishni **PultKoprik** bajaradi
-(`pult-termux.json` dagi `"koprik": "torch_on"` kabi buyruqlar). Shart: PultKoprik'da **Ko'prik xizmati** yoqiq, PIN ikkala joyda bir xil.
-
-Serverni yangilash (PIN va ngrok domeni saqlanadi):
-```sh
-curl -sL https://github.com/Abdulaziz0110/NokiaPult/releases/download/nokiapult-latest/yangilash.sh | sh
-cd ~/pult && sh start_termux.sh
-```
-
-## 6a. Bluetooth va SMS (PultKoprik)
-
-1. Redmi'ga `PultKoprik.apk` ni o'rnating (Release sahifasidan) — bu faqat Bluetooth versiyasi, Google Play Protect uni bloklamaydi.
-   SMS ham kerak bo'lsa `PultKoprik-SMS.apk` ni o'rnating (SMS ruxsati tufayli Play Protect bloklashi mumkin — Play Protect tekshiruvini vaqtincha o'chirib o'rnating). Termux'da `pult.py` ishlab tursin.
-2. PultKoprik → **Server**: manzil `http://127.0.0.1:8080` (Termux) yoki `http://192.168.x.x:8080` (uy kompyuteri), PIN — `pult.json` dagi PIN, **Saqlash** → **Serverni tekshirish**.
-3. **Bluetooth:** Redmi va Nokia'ni telefon sozlamalarida juftlang → PultKoprik'da **Bluetooth ko'prik** ni yoqing →
-   Nokia NokiaPult → Sozlamalar → Variantlar → **Bluetooth qurilma** → Redmi → **Tekshirish**.
-4. **SMS:** PultKoprik'da **SMS buyruqlarini qabul qilish** ni yoqing, "Ruxsat etilgan raqamlar" ga Nokia raqamini yozing →
-   Nokia NokiaPult → Sozlamalar → Ulanish turi **SMS**, Telefon raqami = Redmi raqami → **Saqlash**.
-   SMS rejimida ro'yxat Internet/Bluetooth orqali olingan oxirgi ro'yxatdan olinadi; yoki **Qo'lda buyruq** (masalan `holat`).
-   Javob Nokia'ga oddiy SMS bo'lib keladi. Har bir SMS imzolangan va raqamlangan (qayta yuborib bo'lmaydi).
-
-## 7. Xavfsizlik
-
-- Faqat `pult.json` dagi buyruqlar bajariladi; ixtiyoriy buyruq yozish imkoni yo'q.
-- PIN tarmoqda yuborilmaydi (bir martalik nonce + SHA-1 imzo, imzo buyruq va argumentga bog'langan, qayta ishlatib bo'lmaydi).
-- HTTP shifrlanmagan: buyruq nomi va natijasi yo'lda ko'rinishi mumkin. Maxfiy ma'lumot chiqaradigan buyruq qo'shmang.
-- Brauzer sahifasi (`http://<domen>/`) ham bor, lekin u PIN ni ochiq yuboradi. Kerak bo'lmasa `pult.json` da `"web_ui": false` qiling.
+- PIN hech qayerda ochiq yuborilmaydi: har so'rovga bir martalik kod va imzo qo'yiladi. 5 ta xato PIN dan keyin 10 daqiqa blok.
+- AI taksi buyurtmasini tasdiqlay olmaydi va faqat xavfsiz deb belgilangan buyruqlarni bajaradi.
+- Nokia brauzeri uy tarmog'i va telefonning ichki manzillarini ocha olmaydi.
+- Zaxira faylida PIN va AI kaliti yo'q. Ular bulutga ham ko'chmaydi.
 
 ## Dasturchi uchun
 
+| Papka | Nima |
+|---|---|
+| `android/` | PultKoprik (Kotlin, Compose). `core/engine` - server, brauzer va protokol, Android'siz |
+| `nokia/` | NokiaPult (J2ME, MIDP 2.0 / CLDC 1.1) |
+| `server/` | Python serveri, `pult-termux.json` - ikkala server uchun bitta buyruqlar ro'yxati |
+| `.github/ci/` | Emulyatorda sinov: haqiqiy Android, soxta Nokia va ular orasida Bluetooth |
+| `docs/STATUS.md` | Nima tekshirilgan, nima tekshirilmagan |
+
 ```sh
-cd server && python3 -m unittest -v test_pult.py      # server testlari
-sh nokia/test/run_tests.sh                             # PultCore + MIDlet oqimi (haqiqiy serverga qarshi)
-PROGUARD_JAR=/yo'l/proguard.jar sh nokia/build.sh      # JAR/JAD
-python3 nokia/check_classes.py nokia/build/stubs.jar nokia/dist/NokiaPult.jar --final
+cd android && gradle :core:engine:test :app:testFullDebugUnitTest     # testlar
+PICTURES=1 gradle :app:testFullDebugUnitTest --tests '*Pictures*'      # hamma ekranning rasmi
+python3 android/tools/gen_strings.py                                   # matnlar shu faylda yoziladi
+cd server && python3 -m unittest test_pult.py test_vositalar.py test_brauzer.py
+sh nokia/test/run_tests.sh
 ```
+
+Android ilovasini yig'ishdan oldin `NokiaPult.jar` ni `android/app/src/main/assets/` ga qo'ying (GitHub'da bu o'zi bo'ladi).
+
+Ikonkalar: [Pixelarticons](https://pixelarticons.com) (MIT). Shriftlar: Handjet va Ubuntu Sans (ochiq litsenziya).

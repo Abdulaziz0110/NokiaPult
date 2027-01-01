@@ -37,10 +37,11 @@ from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode, urlparse
 
+import brauzer
 import vositalar
 from vositalar import ToolError
 
-VERSION = "2.0"
+VERSION = "2.1"
 NONCE_TTL = 120          # soniya
 MAX_NONCES = 200
 LOCK_AFTER = 5           # shuncha xato PIN dan keyin
@@ -64,7 +65,7 @@ AI_DEFAULTS = {
 KOPRIK_URL = "http://127.0.0.1:8081"
 AI_KINDS = ("ask", "reset", "prompt", "agent", "eye_screen", "eye_camera", "inbox", "replies")
 TOOL_KINDS = ("weather", "currency", "news", "wiki", "calc", "note_add", "note_list", "note_del",
-              "remind_add", "remind_list", "remind_del", "where", "watch")
+              "remind_add", "remind_list", "remind_del", "where", "watch", "web")
 
 
 def sha1_hex(text):
@@ -535,6 +536,7 @@ class Runtime:
         self.lock = threading.Lock()
         self.events = deque(maxlen=30)   # (raqam, matn)
         self.last = 0
+        self.browser = brauzer.Browser()
         self.notes = vositalar.Notes(os.path.join(cfg["base"], "yozuvlar.json"))
         self.reminders = vositalar.Reminders(os.path.join(cfg["base"], "eslatmalar.json"), self.on_reminder)
 
@@ -598,6 +600,8 @@ def run_tool(cfg, cmd, arg):
     t = cmd["tool"]
     if t == "where":
         return tool_where(cfg)
+    if t == "web":
+        return rt.browser.run(arg, cmd["variants"])
     if t == "news":
         return vositalar.news(arg, cmd["url"])
     return {

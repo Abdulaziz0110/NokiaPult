@@ -1,5 +1,48 @@
 # NokiaPult — STATUS
 
+> **PultKoprik 3.0 (2027-01-01): yangi qiyofa, Termux'siz ishlash, o'zi yangilanish**
+>
+> Nokia ilovasi (`NokiaPult.jar`) o'zgarmagan: 2.1.1. Eski `pult.py` ham ishlayveradi.
+>
+> VERIFIED (ishga tushirib tekshirilgan):
+> - Ilova ichidagi server `pult.py` bilan bir xil javob beradi: `SameAsPythonTest` ikkalasiga bir xil so'rovlar yuborib solishtiradi.
+> - Yadro 68 test, ilova testlari (buyruqlar, eslatma, rejimlar, zaxira, yangilanish, SMS imzosi, sekin ekranni kutish), lint 0 xato.
+> - Emulyator, Android 14: chiqarilgan 2.x ustiga yangilash (PIN va raqam saqlandi), ko'prikni yoqish, ovoz, musiqa, fonar, tebranish,
+>   ekranni o'qish va bosish, ekran rasmi, kamera, joylashuv, kelgan xabar, SMS buyruq va javob, eski SMS qayta bajarilmasligi,
+>   telefon uxlaganda eslatma, panel tugmasi, tizim ilovani o'ldirgandan keyin o'zi tiklanishi, qulash yo'q.
+> - Emulyator, Android 9: toza o'rnatish va shu ro'yxatning Android 9 da bor qismi (tizim yopgan ko'prik u yerda ham o'zi qaytadi).
+> - Bluetooth emulyator radiosida, soxta Nokia bilan (`.github/ci/nokia_air.py`): telefonni topish, xizmatni topish, shifrlangan ulanish,
+>   buyruqlar ro'yxati, boshqa PIN rad etilishi va to'g'rilangach yozuv ketishi, 72 ta buyruqdan 8 tasi, ob-havo, kurs, yangilik,
+>   Vikipediya, brauzer, ekran rasmi.
+> - Ko'rinish: yorug', qorong'i, katta yozuv, 320 dp, klaviatura ochiq, bo'sh va xato holatlari rasmda ko'rilgan; ranglar farqi skript bilan.
+>
+> IMPLEMENTED-UNVERIFIED (haqiqiy qurilmada sinalmagan):
+> - Redmi va Nokia C2-01 orasidagi haqiqiy Bluetooth.
+> - MIUI ning fon cheklovlari, Samsung va boshqa telefonlarning batareya tejagichlari.
+> - Haqiqiy Gemini va Groq javoblari (testda soxta AI), Yandex Go buyurtmasi.
+>
+> NOT-IMPLEMENTED:
+> - Uydan uzoqda internet orqali boshqarish ilovaning o'zida yo'q: buning uchun eski yo'l (Termux + ngrok) yoki SMS qoladi.
+> - Nokia ilovasi yopiq turganda unga xabar yuborish (S40 Java fonda ishlamaydi).
+
+> **v2.1.1 (2026-12-24):** haqiqiy Nokia C2-01 da sinovdan topildi: JSR-82 bor va ishlaydi, lekin bog'langan Redmi ro'yxatda chiqmadi va
+> yashirin Redmi qidiruvda topilmadi. Qo'shildi: Saqlash bosilganda atrofni o'zi qidirish, Bluetooth manzilini qo'lda yozish, aniq
+> ko'rsatmalar. VERIFIED: soxta "ko'rsatmaydigan" telefon bilan oqim testi (217 qadam), PultCore 123 test.
+> IMPLEMENTED-UNVERIFIED: shu yo'llarning haqiqiy C2-01 va Redmi orasida ulanishi.
+
+> **v2.1 (2026-12-24): Avto rejim va Bluetooth orqali internet**
+>
+> VERIFIED (avtomatik test): server 72 test (15 tasi brauzer: sahifa, havola, qismlar, kodirovka, gzip, yo'naltirish, qidiruv, RSS,
+> ichki manzillarni to'sish, buzuq HTML); Nokia oqimi 205 qadam (Redmi ni o'zi topish, Bluetooth orqali brauzer, Bluetooth uzilganda
+> Internet ga va qaytib o'tish, buyruq bir marta bajarilishi, eski sozlamadan yangilanish); Internet oynasi 3000 tasodifiy sahifada.
+> Kun.uz, Gazeta.uz, Daryo.uz va qidiruv haqiqiy internetda server qismi bilan ochib ko'rildi.
+>
+> IMPLEMENTED-UNVERIFIED (haqiqiy qurilmada sinalmagan): Nokia C2-01 va Redmi orasida haqiqiy Bluetooth orqali sahifa ochish, tezligi,
+> 90 soniya ochiq turgan ulanishning batareyaga ta'siri, Nokia da WebCanvas ko'rinishi va tugma kodlari.
+>
+> NOT-IMPLEMENTED: rasm, video, saytga kirish (login), forma to'ldirish, fayl yuklab olish; Opera Mini va boshqa ilovalarga Bluetooth
+> orqali internet (S40 da imkonsiz).
+
 > **v2.0 (2026-12-22)**
 >
 > VERIFIED (avtomatik test): server 57 test (ob-havo, kurs, yangilik, wiki, kalkulyator, yozuv, eslatma, kuzatuv, AI agent

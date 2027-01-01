@@ -1,54 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">PultKoprik</string>
-    <string name="notif_channel">Bluetooth ko\'prik</string>
-    <string name="notif_title">PultKoprik ishlayapti</string>
-    <string name="notif_text">Nokia Bluetooth orqali ulanishi mumkin</string>
-    <string name="notif_stop">To\'xtatish</string>
-    <string name="log_bt_no_permission">Bluetooth ruxsati berilmagan</string>
-    <string name="log_bt_error">Bluetooth xatosi: %1$s</string>
-    <string name="log_bt_no_adapter">Bu telefonda Bluetooth yo\'q</string>
-    <string name="log_bt_disabled">Bluetooth o\'chiq. Telefon sozlamalarida yoqing</string>
-    <string name="log_bt_started">Bluetooth ko\'prik ishga tushdi</string>
-    <string name="log_bt_stopped">Bluetooth ko\'prik to\'xtadi</string>
-    <string name="log_bt_connected">Nokia ulandi: %1$s</string>
-    <string name="log_bt_run">BT buyruq: %1$s</string>
-    <string name="err_bad_request">noto\'g\'ri so\'rov</string>
-    <string name="err_server_unreachable">server javob bermadi (%1$s). Termux da pult.py ishlayaptimi?</string>
-    <string name="card_server_title">Server (pult.py)</string>
-    <string name="field_url">Server manzili</string>
-    <string name="field_url_hint">Termux: http://127.0.0.1:8080, kompyuter: http://192.168.1.5:8080</string>
-    <string name="field_pin">PIN (pult.json dagi)</string>
-    <string name="field_phones">Ruxsat etilgan raqamlar (SMS)</string>
-    <string name="field_phones_hint">Nokia raqami, masalan +998901234567. Bo\'sh bo\'lsa hamma (imzo baribir tekshiriladi)</string>
-    <string name="btn_save">Saqlash</string>
-    <string name="btn_check">Serverni tekshirish</string>
-    <string name="check_running">Tekshirilmoqda…</string>
-    <string name="check_ok">Server ishlayapti: %1$s</string>
-    <string name="check_ok_cmds">Server ishlayapti: %1$s. PIN to\'g\'ri, buyruqlar: %2$d</string>
-    <string name="check_failed">Xato: %1$s</string>
-    <string name="card_bt_title">Bluetooth</string>
-    <string name="bt_switch">Ko\'prik xizmati (Bluetooth + telefon buyruqlari)</string>
-    <string name="bt_hint">Shu tugma yoqiq tursin: Nokia Bluetooth orqali ulanadi, fonar, ovoz, musiqa kabi telefon buyruqlari ham shu orqali bajariladi. Bluetooth uchun avval Nokia va Redmi ni juftlang.</string>
-    <string name="btn_discoverable">Ko\'rinadigan qilish (5 daqiqa)</string>
-    <string name="card_sms_title">SMS</string>
-    <string name="sms_switch">SMS buyruqlarini qabul qilish</string>
-    <string name="sms_counter">Oxirgi SMS: #%1$d</string>
-    <string name="btn_reset_counter">Hisoblagichni nolga</string>
-    <string name="sms_hint">Har bir SMS buyruq va javob operator narxida to\'lanadi.</string>
-    <string name="log_title">Jurnal</string>
-    <string name="btn_clear">Tozalash</string>
-    <string name="log_empty">Hozircha bo\'sh</string>
-    <string name="msg_permission_denied">Ruxsat berilmadi</string>
-    <string name="msg_saved">Saqlandi</string>
-    <string name="msg_no_bluetooth">Bluetooth topilmadi</string>
-    <string name="api_err_bad_request">noto\'g\'ri so\'rov</string>
+<!-- Telefon amallarining javoblari: Nokia ekranida ko'rinadi -->
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="api_err_pin">PIN noto\'g\'ri (PultKoprik va pult-termux.json dagi PIN bir xil bo\'lsin)</string>
     <string name="api_err_action">bunday telefon amali yo\'q</string>
     <string name="api_err_value">bu amal uchun matn yoki son kerak</string>
-    <string name="log_api_started">Telefon buyruqlari tayyor (port %1$d)</string>
-    <string name="log_api_error">Telefon buyruqlari ishga tushmadi: %1$s</string>
-    <string name="log_api_run">Telefon amali: %1$s</string>
     <string name="act_media_play_pause">Musiqa: pauza / davom</string>
     <string name="act_media_next">Musiqa: keyingisi</string>
     <string name="act_media_prev">Musiqa: oldingisi</string>
@@ -65,7 +20,7 @@
     <string name="act_torch_off">Fonar o\'chirildi</string>
     <string name="act_err_camera_busy">kamera band - kamera ilovasini yoping</string>
     <string name="act_err_no_ringtone">qo\'ng\'iroq ovozi topilmadi</string>
-    <string name="act_ring">Telefon %1$d soniya jiringlaydi</string>
+    <string name="act_ring" tools:ignore="PluralsCandidate">Telefon %1$d soniya jiringlaydi</string>
     <string name="act_ring_stop">Jiring to\'xtatildi</string>
     <string name="act_err_no_vibrator">bu telefonda tebranish yo\'q</string>
     <string name="act_vibrate">Tebrandi</string>
@@ -123,15 +78,6 @@
     <string name="taxi_err_not_on_screen">Yandex Go ekranda emas - qaytadan Taksi chaqirish ni yuboring</string>
     <string name="taxi_err_button_gone">Buyurtma tugmasi topilmadi.</string>
     <string name="taxi_ordered">Buyurtma tugmasi bosildi: %1$s</string>
-    <string name="card_control_title">Ekran boshqaruvi (Nokia dan)</string>
-    <string name="control_on">Yoqilgan - Nokia Redmi ekranini boshqara oladi</string>
-    <string name="control_off">O\'chiq - pastdagi tugma orqali yoqing</string>
-    <string name="control_hint">Maxsus imkoniyatlar &gt; O\'rnatilgan ilovalar &gt; PultKoprik &gt; yoqing. Agar Cheklangan sozlama deb chiqsa: Ilova haqida &gt; yuqori o\'ngdagi uch nuqta &gt; Cheklangan sozlamalarga ruxsat berish, keyin qayta urining.</string>
-    <string name="btn_open_accessibility">Maxsus imkoniyatlarni ochish</string>
-    <string name="btn_open_app_info">Ilova haqida (cheklangan sozlamalar)</string>
-    <string name="card_taxi_title">Taksi manzillari (Yandex Go)</string>
-    <string name="field_taxi">Har qatorda: nom=kenglik,uzunlik</string>
-    <string name="field_taxi_hint">Masalan: uy=40.3864,71.7864. Koordinatani Yandex Kartada joyni bosib turib nusxalang. Nokia dan: Taksi chaqirish &gt; uy</string>
     <string name="taxi_status_head">Taksi holati:</string>
     <string name="taxi_status_none">Muhim ma\'lumot topilmadi, ekran:</string>
     <string name="img_err_failed">ekran rasmini olib bo\'lmadi (ekran yoniqmi?)</string>
@@ -146,22 +92,6 @@
     <string name="notif_err_reply_arg">format: raqam matn (masalan: 1 Salom, hozir kelaman)</string>
     <string name="notif_err_no_reply">%1$s bu xabarga javob yozishga ruxsat bermaydi</string>
     <string name="notif_replied">Javob yuborildi: %1$s, %2$s</string>
-    <string name="log_termux_need_manual">Server ishlamayapti: Termux ni oching (Full versiyada o\'zi ochadi)</string>
-    <string name="log_termux_not_installed">Termux topilmadi</string>
-    <string name="log_termux_opening">Server o\'chiq edi - Termux ochildi</string>
-    <string name="log_termux_server_ok">Server ishga tushdi</string>
-    <string name="log_termux_server_down">Server hali javob bermayapti - Termux ni tekshiring</string>
-    <string name="msg_no_termux">Termux o\'rnatilmagan</string>
-    <string name="card_auto_title">Avtomatik ishga tushish</string>
-    <string name="auto_start_switch">Telefon yonganda ko\'prik o\'zi yonsin</string>
-    <string name="auto_termux_switch">Server o\'chiq bo\'lsa Termux ni o\'zi ochsin</string>
-    <string name="auto_hint">Xiaomi/Redmi: Sozlamalar &gt; Ilovalar &gt; PultKoprik &gt; Avtozapusk ni yoqing va Batareya = Cheklovsiz qiling. Termux ochilganda server o\'zi yonadi.</string>
-    <string name="btn_open_termux">Termux ni ochish (serverni yoqish)</string>
-    <string name="card_notif_title">Xabarlar (Telegram, Instagram, SMS...)</string>
-    <string name="notif_on">Yoqilgan - Nokia xabarlarni o\'qiy va javob yoza oladi</string>
-    <string name="notif_off">O\'chiq - pastdagi tugma orqali ruxsat bering</string>
-    <string name="notif_hint">Bildirishnomalarga kirish &gt; PultKoprik &gt; yoqing. Cheklangan sozlama chiqsa: Ilova haqida &gt; uch nuqta &gt; Cheklangan sozlamalarga ruxsat.</string>
-    <string name="btn_open_notif_access">Bildirishnomalarga ruxsat</string>
     <string name="live_err_arg">jonli pult so\'rovi noto\'g\'ri</string>
     <string name="live_err_screen_off">Redmi ekrani o\'chiq. 1 tugmasi bilan yoqing</string>
     <string name="music_err_arg">musiqa amali: info, toggle, next, prev, up, down</string>
@@ -171,9 +101,4 @@
     <string name="probe_err_busy">oldingi so\'rov hali tugamadi</string>
     <string name="probe_err_launch">oynani ochib bo\'lmadi</string>
     <string name="probe_err_timeout">Redmi javob bermadi. Xiaomi: PultKoprik &gt; Boshqa ruxsatlar &gt; Fonda oyna ochish va Qulf ekranida ko\'rsatish ni yoqing</string>
-    <string name="card_probe_title">Kamera va joylashuv</string>
-    <string name="probe_on">Ruxsat berilgan</string>
-    <string name="probe_off">Ruxsat berilmagan</string>
-    <string name="probe_hint">Nokia dan Kamera yoki Telefon qayerda buyrug\'i kelganda Redmi ekranida qisqa oyna ochiladi, keyin o\'zi yopiladi. Rasm Redmi da saqlanmaydi. Ochilmasa: Boshqa ruxsatlar &gt; Fonda oyna ochish va Qulf ekranida ko\'rsatish ni yoqing.</string>
-    <string name="btn_probe_grant">Ruxsat berish</string>
 </resources>

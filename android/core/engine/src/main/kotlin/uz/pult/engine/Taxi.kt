@@ -45,6 +45,20 @@ object Taxi {
         return out
     }
 
+    private val LON_LAT = Regex("[?&](?:ll|pt|whatshere\\[point\\])=(-?[0-9]{1,3}\\.[0-9]+),(-?[0-9]{1,2}\\.[0-9]+)")
+    private val LAT_LON = Regex("(-?[0-9]{1,2}\\.[0-9]+)[ ,;~]+(-?[0-9]{1,3}\\.[0-9]+)")
+
+    /** Nusxalangan matn yoki xarita havolasidan "kenglik,uzunlik". Topilmasa null. */
+    fun coordinates(text: String): String? {
+        val t = LocalApi.decode(text.replace("+", "%2B")) ?: text
+        val (lat, lon) = LON_LAT.find(t)?.let { it.groupValues[2] to it.groupValues[1] }   // Yandex: avval uzunlik
+            ?: LAT_LON.find(t)?.let { it.groupValues[1] to it.groupValues[2] } ?: return null
+        val line = "${short(lat)},${short(lon)}"
+        return if (parsePlaces("x=$line").isEmpty()) null else line
+    }
+
+    private fun short(n: String): String = n.substringBefore('.') + "." + n.substringAfter('.').take(6)
+
     /** "uy" yoki "uy business" -> so'rov. Manzil topilmasa null. */
     fun parseRequest(arg: String, places: List<TaxiPlace>): TaxiRequest? {
         val parts = arg.trim().lowercase().split(' ').filter { it.isNotEmpty() }

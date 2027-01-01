@@ -547,6 +547,47 @@ public final class PultCore {
         return payload.startsWith("kod=0\n") ? payload.substring(6) : payload;
     }
 
+    /** "aa:bb:cc:dd:ee:ff" (ajratgichsiz, bo'sh joy yoki chiziqcha bilan ham) -> "AABBCCDDEEFF"; noto'g'ri bo'lsa null. */
+    public static String btAddress(String s) {
+        StringBuffer b = new StringBuffer();
+        for (int i = 0; s != null && i < s.length(); i++) {
+            char c = Character.toUpperCase(s.charAt(i));
+            if (c == 'O') {
+                c = '0'; // Nokia klaviaturasida ko'p adashtiriladi, manzilda O harfi bo'lmaydi
+            }
+            if (c >= '0' && c <= '9' || c >= 'A' && c <= 'F') {
+                b.append(c);
+            } else if (c != ':' && c != ' ' && c != '-' && c != '.') {
+                return null;
+            }
+        }
+        String a = b.toString();
+        return a.length() == 12 && !a.equals("000000000000") && !a.equals("020000000000") ? a : null;
+    }
+
+    // ---------------- brauzer ----------------
+
+    /** "W hujjat qism jami TAB sarlavha TAB manzil" -> {hujjat, qism, jami, sarlavha, manzil}; boshqa javob - null. */
+    public static String[] webHead(String payload) {
+        if (payload == null || !payload.startsWith("W ")) {
+            return null;
+        }
+        int nl = payload.indexOf('\n');
+        Vector f = split(nl < 0 ? payload : payload.substring(0, nl), '\t');
+        Vector n = split((String) f.elementAt(0), ' ');
+        if (n.size() != 4 || parseInt((String) n.elementAt(1), 0) < 1 || parseInt((String) n.elementAt(2), 0) < 1
+                || parseInt((String) n.elementAt(3), 0) < 1) {
+            return null;
+        }
+        return new String[] {(String) n.elementAt(1), (String) n.elementAt(2), (String) n.elementAt(3),
+                f.size() > 1 ? (String) f.elementAt(1) : "Internet", f.size() > 2 ? (String) f.elementAt(2) : ""};
+    }
+
+    public static String webBody(String payload) {
+        int nl = payload.indexOf('\n');
+        return nl < 0 ? "" : payload.substring(nl + 1);
+    }
+
     // ---------------- zanjir nonce (r=1) ----------------
 
     /** "N <nonce>\n<javob>" -> nonce; bo'lmasa null. */

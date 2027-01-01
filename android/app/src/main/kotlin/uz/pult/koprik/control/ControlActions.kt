@@ -115,7 +115,7 @@ class ControlActions(context: Context, private val settings: SettingsStore) {
 
     /** Amaldan keyin ekran o'zgarishini kutib, yangi ro'yxatni qo'shib qaytaradi. */
     private fun thenScreen(c: ScreenControl, done: String): String {
-        pause(900)
+        settle(c, 600, 2_500, 250)
         return LocalApi.ok(done + "\n" + screenText(c))
     }
 
@@ -212,7 +212,8 @@ class ControlActions(context: Context, private val settings: SettingsStore) {
             ?: list.firstOrNull { it.label.lowercase().contains(q) }
             ?: return LocalApi.err(ctx.getString(R.string.ctl_err_app_not_found, name))
         if (!launchPackage(c, app.pkg)) return LocalApi.err(ctx.getString(R.string.ctl_err_launch, app.label))
-        pause(1500)
+        // ilova avval bo'sh sarlavhasini, keyin ro'yxatini ko'rsatadi: bir soniya o'zgarmasa tayyor
+        settle(c, 800, 7_000, 1_000, app.pkg)
         return LocalApi.ok(ctx.getString(R.string.ctl_opened, app.label) + "\n" + screenText(c))
     }
 
@@ -367,7 +368,7 @@ class ControlActions(context: Context, private val settings: SettingsStore) {
     }
 
     private fun camera(value: String): String {
-        if (!BuildConfig.CONTROL_ENABLED) return LocalApi.err(ctx.getString(R.string.probe_err_full_only))
+        if (!BuildConfig.FULL) return LocalApi.err(ctx.getString(R.string.probe_err_full_only))
         val r = CameraRequest.parse(value) ?: return LocalApi.err(ctx.getString(R.string.cam_err_arg))
         if (!granted(Manifest.permission.CAMERA)) return LocalApi.err(ctx.getString(R.string.probe_err_permission))
         val extras = Bundle().apply {
@@ -380,7 +381,7 @@ class ControlActions(context: Context, private val settings: SettingsStore) {
     }
 
     private fun location(): String {
-        if (!BuildConfig.CONTROL_ENABLED) return LocalApi.err(ctx.getString(R.string.probe_err_full_only))
+        if (!BuildConfig.FULL) return LocalApi.err(ctx.getString(R.string.probe_err_full_only))
         if (!granted(Manifest.permission.ACCESS_COARSE_LOCATION)) {
             return LocalApi.err(ctx.getString(R.string.probe_err_permission))
         }
@@ -390,7 +391,7 @@ class ControlActions(context: Context, private val settings: SettingsStore) {
     // ---------------- bildirishnomalar ----------------
 
     private fun notifUnavailable(): String? {
-        if (!BuildConfig.CONTROL_ENABLED) return LocalApi.err(ctx.getString(R.string.notif_err_full_only))
+        if (!BuildConfig.FULL) return LocalApi.err(ctx.getString(R.string.notif_err_full_only))
         if (!NotifStore.connected.value) return LocalApi.err(ctx.getString(R.string.notif_err_disabled))
         return null
     }
@@ -469,6 +470,24 @@ class ControlActions(context: Context, private val settings: SettingsStore) {
             return LocalApi.err(ctx.getString(R.string.notif_err_gone, n))
         }
         return LocalApi.ok(ctx.getString(R.string.notif_replied, item.app, item.title))
+    }
+
+    /**
+     * Ekran [calm] ms o'zgarmay turguncha kutadi: sekin telefonda uzoqroq, tez telefonda ortiqcha kutmaydi.
+     * [pkg] - ochilishi kerak bo'lgan ilova.
+     */
+    private fun settle(c: ScreenControl, least: Long, most: Long, calm: Long, pkg: String? = null) {
+        val end = System.nanoTime() + most * 1_000_000
+        pause(least)
+        var last = c.snapshot()
+        var still = 0L
+        while (System.nanoTime() < end && !Thread.currentThread().isInterrupted) {
+            pause(250)
+            val now = c.snapshot()
+            still = if (now.isNotEmpty() && now == last && (pkg == null || c.currentPackage() == pkg)) still + 250 else 0L
+            if (still >= calm) return
+            last = now
+        }
     }
 
     private fun pause(ms: Long) {
