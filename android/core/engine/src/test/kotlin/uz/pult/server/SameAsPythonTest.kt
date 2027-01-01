@@ -11,10 +11,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.BeforeClass
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.Timeout
 
 /** Ilovadagi server Python dagi asl server bilan bir xil javob beradimi: bir xil saytlar, bir xil telefon, bir xil buyruqlar. */
 class SameAsPythonTest {
+    /** Tashqi dastur javob bermay qolsa, test osilib turmaydi. */
+    @get:Rule
+    val limit: Timeout = Timeout.seconds(90)
+
 
     companion object {
         private val dir = File(System.getProperty("server.dir").orEmpty())
@@ -73,7 +79,7 @@ class SameAsPythonTest {
         @AfterClass
         @JvmStatic
         fun stop() {
-            python?.destroy()
+            python?.destroyForcibly()
         }
     }
 

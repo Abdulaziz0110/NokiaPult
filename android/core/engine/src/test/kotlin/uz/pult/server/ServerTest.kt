@@ -15,11 +15,17 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.Timeout
 import uz.pult.engine.PultProtocol
 
 /** Ilova serverining o'z xatti-harakati: PIN, takror so'rov, qulf, eslatmalar, kompyuter qo'shilishi. */
 class ServerTest {
+    /** Tashqi dastur javob bermay qolsa, test osilib turmaydi. */
+    @get:Rule
+    val limit: Timeout = Timeout.seconds(90)
+
     private val folder = Files.createTempDirectory("server").toFile()
     private val dir = File(System.getProperty("server.dir").orEmpty())
     private val commands = Catalog.parse(File(dir, "pult-termux.json").readText())

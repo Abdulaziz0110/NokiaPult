@@ -162,9 +162,20 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
+      # A test that waits forever must not eat the whole hour: its threads are printed and the step fails.
       - name: Unit tests
         working-directory: android
-        run: gradle --no-daemon --continue :core:engine:test :app:testFullDebugUnitTest :app:testBtDebugUnitTest
+        shell: bash
+        run: |
+          gradle --no-daemon --continue :core:engine:test :app:testFullDebugUnitTest :app:testBtDebugUnitTest &
+          job=$!
+          for i in $(seq 1 120); do sleep 10; kill -0 "$job" 2>/dev/null || break; done
+          if kill -0 "$job" 2>/dev/null; then
+            ps aux | grep -E 'python3|Gradle Test' | cut -c1-200
+            for p in $(pgrep -f 'Gradle Test Executor'); do jstack "$p" | head -n 400; done
+            exit 1
+          fi
+          wait "$job"
 
       - name: Lint
         working-directory: android
