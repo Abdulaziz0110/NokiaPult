@@ -132,5 +132,8 @@ class Nokia:
                 await self.dlc.disconnect()
             if self.link is not None:
                 await self.link.disconnect()
+            # without bonding both phones forget the key
+            if self.device.keystore is not None:
+                await self.device.keystore.delete_all()
             await asyncio.sleep(1)
         self.call(work())

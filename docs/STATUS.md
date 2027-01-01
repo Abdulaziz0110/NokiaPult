@@ -10,11 +10,14 @@
 > - Emulyator, Android 14: chiqarilgan 2.x ustiga yangilash (PIN va raqam saqlandi), ko'prikni yoqish, ovoz, musiqa, fonar, tebranish,
 >   ekranni o'qish va bosish, ekran rasmi, kamera, joylashuv, kelgan xabar, SMS buyruq va javob, eski SMS qayta bajarilmasligi,
 >   telefon uxlaganda eslatma, panel tugmasi, tizim ilovani o'ldirgandan keyin o'zi tiklanishi, qulash yo'q.
-> - Emulyator, Android 9: toza o'rnatish va shu ro'yxatning Android 9 da bor qismi.
+> - Emulyator, Android 9: toza o'rnatish va shu ro'yxatning Android 9 da bor qismi (tizim yopgan ko'prik u yerda ham o'zi qaytadi).
+> - Bluetooth emulyator radiosida, soxta Nokia bilan (`.github/ci/nokia_air.py`): telefonni topish, xizmatni topish, shifrlangan ulanish,
+>   buyruqlar ro'yxati, boshqa PIN rad etilishi va to'g'rilangach yozuv ketishi, 72 ta buyruqdan 8 tasi, ob-havo, kurs, yangilik,
+>   Vikipediya, brauzer, ekran rasmi.
 > - Ko'rinish: yorug', qorong'i, katta yozuv, 320 dp, klaviatura ochiq, bo'sh va xato holatlari rasmda ko'rilgan; ranglar farqi skript bilan.
 >
 > IMPLEMENTED-UNVERIFIED (haqiqiy qurilmada sinalmagan):
-> - Redmi va Nokia C2-01 orasidagi haqiqiy Bluetooth: bu safar soxta Nokia emulyator radiosida gaplashadi (`.github/ci/nokia_air.py`).
+> - Redmi va Nokia C2-01 orasidagi haqiqiy Bluetooth.
 > - MIUI ning fon cheklovlari, Samsung va boshqa telefonlarning batareya tejagichlari.
 > - Haqiqiy Gemini va Groq javoblari (testda soxta AI), Yandex Go buyurtmasi.
 >
