@@ -168,6 +168,9 @@ def sms(n, cmd, arg='', pin=None):
 def over_the_air():
     """Real Bluetooth: the emulator's radio on one side, a pretend Nokia on the other."""
     from nokia_air import Nokia
+    import logging
+    logging.basicConfig(filename=OUT + '/bumble.txt', level=logging.DEBUG, format='%(asctime)s %(levelname)s %(name)s %(message)s')
+    logging.getLogger('grpc').setLevel(logging.WARNING); logging.getLogger('asyncio').setLevel(logging.WARNING)
     sh('svc', 'bluetooth', 'enable'); time.sleep(3)
     nokia = Nokia()
     home(); tap('Nokia ulash', last=True); wait('Telefonlarni'); shot('10-ulash'); tap("Ko'rinsin"); time.sleep(2); shot('11-korinish-savoli'); tap('Allow', exact=False, scroll=0); time.sleep(1.5); shot('12-korinadi')
@@ -232,6 +235,9 @@ try:
     adb('forward', 'tcp:8081', 'tcp:8081')
     need(act('info').startswith('OK\n'), 'the PIN stayed the same' if old else 'the first PIN works'); print('  ', act('info').replace('\n', ' / '))
     need('PIN' in act('info', pin='boshqa'), 'another PIN is refused at the inner door')
+
+    if os.environ.get('ONLY') == 'air':
+        start(); home(); over_the_air(); raise SystemExit(0)
 
     # what the Nokia can do with the phone
     for a, v in [('battery', ''), ('volume_set', '40'), ('volume_up', ''), ('mute', ''), ('mute', ''), ('notify', 'Salom'), ('media_play_pause', ''), ('ring', ''), ('ring_stop', ''), ('apps', '')]:

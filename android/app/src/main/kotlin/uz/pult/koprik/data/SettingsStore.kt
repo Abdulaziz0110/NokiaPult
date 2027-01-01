@@ -85,6 +85,11 @@ class SettingsStore(context: Context) {
         state.value = read()
     }
 
+    /** Ko'prik oxirgi marta telefonning nechanchi yoqilishida ishlagan. */
+    var boot: Int
+        get() = prefs.getInt(K_BOOT, -1)
+        set(v) = change { putInt(K_BOOT, v) }
+
     fun setPin(pin: String) = set { putString(K_PIN, pin.trim()) }
     fun setWanted(on: Boolean) = set { putBoolean(K_WANTED, on) }
     fun setAutoStart(on: Boolean) = set { putBoolean(K_AUTOSTART, on) }
@@ -149,6 +154,7 @@ class SettingsStore(context: Context) {
         private const val K_AUTOSTART = "autostart"
         private const val K_AUTOTERMUX = "autotermux"
         private const val K_WANTED = "wanted"
+        private const val K_BOOT = "boot"
         private const val K_EXTRA_PIN = "extra_pin"
         private const val K_AI = "ai_key"
         private const val K_SAY = "say_reminders"

@@ -1,6 +1,7 @@
 package uz.pult.koprik
 
 import android.os.Looper
+import android.provider.Settings
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import androidx.test.core.app.ApplicationProvider
@@ -65,6 +66,27 @@ class OutsideTest {
         assertEquals(null, shadowOf(app).nextStartedService)
         assertEquals("ilova ochiladi, ruxsat o'sha yerda so'raladi", listOf("startActivity"), asked)
         assertTrue(c.settings.load().wanted)
+    }
+
+    /** Xotira yetmay yopilgan ilova qaytib ochilganda ko'prik ham yonadi; qayta yoqilgan telefonda esa sozlama hal qiladi. */
+    @Test
+    fun killedBridgeComesBack() {
+        shadowOf(app).grantPermissions(*Grants.bluetooth)
+        fun started() = generateSequence { shadowOf(app).nextStartedService }.map { it.component?.className }.toList()
+        started()
+        c.settings.setWanted(true)
+        app.revive()
+        assertEquals("hali bir marta ham ishlamagan", emptyList<String>(), started())
+        c.settings.boot = PultApp.boots(app)
+        app.revive()
+        assertEquals(listOf(BridgeService::class.java.name), started())
+        Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, 41)
+        app.revive()
+        assertEquals("telefon qayta yoqilgan", emptyList<String>(), started())
+        c.settings.boot = 41
+        c.settings.setWanted(false)
+        app.revive()
+        assertEquals("foydalanuvchi to'xtatgan", emptyList<String>(), started())
     }
 
     @Test

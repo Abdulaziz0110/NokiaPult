@@ -82,6 +82,7 @@ class BridgeService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        container.settings.boot = PultApp.boots(this)
         if (!alive) {
             alive = true
             container.bridge.set { BridgeState(on = true, visibleUntil = it.visibleUntil) }
