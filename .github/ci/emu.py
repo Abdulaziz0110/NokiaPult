@@ -90,6 +90,12 @@ def back():
     sh('input', 'keyevent', 'KEYCODE_BACK'); time.sleep(0.9)
 
 
+def hide():
+    """Closes the keyboard if it is still open; otherwise Back would leave the page."""
+    if 'mInputShown=true' in sh('dumpsys', 'input_method'):
+        back()
+
+
 def home():
     """To the home page of the app, wherever it is now."""
     for _ in range(6):
@@ -235,7 +241,10 @@ try:
     need('ERR' in act('screen'), 'screen commands need the permission')
     sh('settings', 'put', 'secure', 'enabled_accessibility_services', PKG + '/' + PKG + '.control.ControlService'); sh('settings', 'put', 'secure', 'accessibility_enabled', '1')
     need(until(lambda: act('screen').startswith('OK'), 20), 'screen control switches on')
-    need(act('home').startswith('OK'), 'home key'); r = act('open_app', 'Settings'); need(r.startswith('OK') and 'Battery' in r + act('swipe', 'yuqori'), 'an app is opened and its screen is read'); print('  ', r[:200].replace('\n', ' / '))
+    need(act('home').startswith('OK'), 'home key'); r = act('open_app', 'Settings'); print('  ', r[:200].replace('\n', ' / ')); need(r.startswith('OK') and 'Network' in r, 'an app is opened and its screen is read')
+    for _ in range(4):
+        if 'Battery' in r: break
+        r = act('swipe', 'yuqori')
     r = act('tap', 'Battery'); need(r.startswith('OK'), 'a row is pressed by its name'); act('back')
     r = act('screen_image'); soft(picture(r, 'ekran-rasmi') > 2000, 'picture of the screen', r[:60]); r = act('live', 'start'); print('  live:', r[:160].replace('\n', ' / '))
     for a in ['recents', 'notifications', 'quick_settings', 'home']:
@@ -257,7 +266,7 @@ try:
     # commands by SMS
     start(); home(); tap('SMS')
     if not old:
-        tap('Nokia raqami', exact=False); write(PHONE); tap("Qo'shish"); back()
+        tap('Nokia raqami', exact=False); write(PHONE); tap("Qo'shish"); hide()
     need(any(PHONE[-7:] in x.replace(' ', '') for x in texts()) or until(lambda: any(PHONE[-7:] in x.replace(' ', '') for x in texts()), 5), 'the allowed number is there'); tap('SMS buyruqlarini qabul qilish'); time.sleep(1); shot('20-sms')
     sms(1, 'batareya'); need(until(lambda: any('#1' in x for x in texts()), 30), 'an SMS command arrives'); back()
     tap('Jurnal'); wait('SMS', 20); time.sleep(3); t = ' | '.join(texts()); shot('21-jurnal'); print('  log:', t[:400]); need('javob' in t.lower() and 'Batareya' in t, 'it runs and is answered by SMS')
