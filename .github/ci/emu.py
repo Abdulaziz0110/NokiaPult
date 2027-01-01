@@ -188,7 +188,7 @@ def over_the_air():
         a = nokia.run(PIN, cmd, arg, 90); soft(a.startswith('OK') and want in a, 'internet over the air: %s %s' % (cmd, arg), a)
         with open('%s/javob-%s.txt' % (OUT, cmd + ('-' + arg if arg else '').replace(' ', '_').replace('/', '_')), 'w') as f:
             f.write(a)
-    a = nokia.run(PIN, 'ekran_rasm', '', 60); soft(picture(a, 'nokia-ekran-rasmi') > 2000, 'picture of the screen over the air', a[:80])
+    wait('NOKIA ULANDI'); need(True, 'after the right PIN the warning is gone'); a = nokia.run(PIN, 'ekran_rasm', '', 60); soft(picture(a, 'nokia-ekran-rasmi') > 2000, 'picture of the screen over the air', a[:80])
     nokia.close(); home(); wait('Nokia oxirgi'); shot('15-tayyor'); need(True, 'the screen shows when the Nokia was there')
     need(nokia.connect(address) and nokia.ask('/api/ping').startswith('OK'), 'the Nokia connects again'); nokia.close()
     sh('svc', 'bluetooth', 'disable'); wait("BLUETOOTH O'CHIQ", 30); shot('16-bluetooth-ochiq'); need(True, 'switched off Bluetooth is noticed')

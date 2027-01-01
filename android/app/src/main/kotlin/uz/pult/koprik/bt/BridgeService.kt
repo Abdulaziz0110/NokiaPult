@@ -219,7 +219,7 @@ class BridgeService : Service() {
         if (System.currentTimeMillis() - before > QUIET_MS) container.log.add(getString(R.string.log_bt_connected, name))
         container.settings.setSeen(name)
         links.incrementAndGet()
-        container.bridge.set { it.copy(nokia = name, wrongPinAt = 0L) }
+        container.bridge.set { it.copy(nokia = name, wrongPinAt = 0L, visibleUntil = 0L) }
         val awake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pultkoprik:buyruq")
         try {
             socket.use { s ->

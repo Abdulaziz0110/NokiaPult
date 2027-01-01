@@ -159,12 +159,15 @@ class NokiaTest {
         val nokia = connect()
         assertEquals("ERR PIN noto'g'ri yoki kod eskirgan", nokia.run("000", "batareya"))
         until("PIN boshqa") { c.bridge.state.value.wrongPinAt > 0 }
-        repeat(4) { nokia.run("000", "batareya") }
+        // Nokia'da PIN to'g'rilansa, yozuv shu ulanishning o'zida yo'qoladi
+        assertTrue(nokia.run(c.settings.load().pin, "batareya").startsWith("OK"))
+        until("PIN to'g'rilandi") { c.bridge.state.value.wrongPinAt == 0L }
+        repeat(5) { nokia.run("000", "batareya") }
         assertTrue(nokia.ask("/api/nonce").startsWith("ERR blok"))
         c.settings.setPin("4321")
         c.nokiaDoor.forgive()
         assertTrue(nokia.run("4321", "batareya").startsWith("OK"))
-        assertTrue(app.phone.done.toString(), app.phone.done == listOf("battery"))
+        assertTrue(app.phone.done.toString(), app.phone.done == listOf("battery", "battery"))
     }
 
     @Test

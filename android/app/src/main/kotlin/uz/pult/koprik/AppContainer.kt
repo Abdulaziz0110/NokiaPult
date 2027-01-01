@@ -122,6 +122,7 @@ class AppContainer(
     private fun happened(h: Happened) {
         when (h) {
             is Happened.Ran -> log.add(describe(h.title, h.arg, h.body))
+            Happened.RightPin -> if (bridge.state.value.wrongPinAt > 0) bridge.set { it.copy(wrongPinAt = 0L) }
             Happened.WrongPin -> {
                 val now = System.currentTimeMillis()
                 bridge.set { it.copy(wrongPinAt = now) }

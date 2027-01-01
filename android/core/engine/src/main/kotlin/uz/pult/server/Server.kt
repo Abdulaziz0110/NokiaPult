@@ -15,6 +15,9 @@ sealed interface Happened {
 
     /** Nokia dagi PIN bu yerdagi bilan mos emas. */
     data object WrongPin : Happened
+
+    /** Nokia to'g'ri PIN bilan so'radi: oldingi xato tuzatilgan. */
+    data object RightPin : Happened
 }
 
 /**
@@ -69,7 +72,7 @@ class PultServer(
 
         private fun pass(n: String, id: String, arg: String, sign: String): Boolean {
             val ok = guard.check(pin(), n, id, arg, sign)
-            if (!ok) happened(Happened.WrongPin)
+            happened(if (ok) Happened.RightPin else Happened.WrongPin)
             return ok
         }
 
