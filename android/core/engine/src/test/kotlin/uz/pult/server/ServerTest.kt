@@ -188,7 +188,8 @@ class ServerTest {
         val conf = Json.parse(File(dir, config).readText()) as Map<*, *>
         val own = File(folder, config)
         own.writeText(Json.write(conf + mapOf("pin" to "pc-pin", "port" to port, "host" to "127.0.0.1")))
-        val p = ProcessBuilder("python3", File(dir, "pult.py").path, own.path).redirectErrorStream(true).start()
+        // "-u": birinchi qator darrov kelsin, aks holda u bufer to'lguncha ushlanib qoladi
+        val p = ProcessBuilder("python3", "-u", File(dir, "pult.py").path, own.path).redirectErrorStream(true).start()
         val line = p.inputStream.bufferedReader().readLine()
         assertTrue(line, "ishlayapti" in line)
         return p to port

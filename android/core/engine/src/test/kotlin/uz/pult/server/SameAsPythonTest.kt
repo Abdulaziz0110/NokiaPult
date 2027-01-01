@@ -43,7 +43,7 @@ class SameAsPythonTest {
         fun start() {
             val script = File("src/test/python/asl.py").absoluteFile
             val p = try {
-                ProcessBuilder("python3", script.path, dir.path).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+                ProcessBuilder("python3", "-u", script.path, dir.path).redirectError(ProcessBuilder.Redirect.INHERIT).start()
             } catch (e: java.io.IOException) {
                 null
             }
